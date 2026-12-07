@@ -16,8 +16,21 @@ run_id="$(api --method POST "repos/$repo/actions/workflows/$workflow/dispatches"
 [[ $run_id =~ ^[1-9][0-9]*$ ]] || { echo 'No private build run was returned' >&2; exit 1; }
 echo "Private build: https://github.com/$repo/actions/runs/$run_id"
 
+# Do not leave a stale build queued if the VM is asleep or this deploy is canceled.
+remote_finished=false
+cancel_pending_build() {
+  if [[ $remote_finished != true ]]; then
+    timeout 10s gh api --method POST -H "X-GitHub-Api-Version: $api_version" \
+      "repos/$repo/actions/runs/$run_id/cancel" >/dev/null 2>&1 || true
+  fi
+}
+trap cancel_pending_build EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 for ((poll=0; poll<120; poll++)); do
   status="$(api "repos/$repo/actions/runs/$run_id" --jq '[.status, (.conclusion // "-")] | join(" ")')"
+  if [[ $status == completed\ * ]]; then remote_finished=true; fi
   if [[ $status == 'completed success' ]]; then
     mkdir -p sveltekit/build
     gh run download "$run_id" --repo "$repo" --name "raksara-site-$ENGINE_SHA" --dir sveltekit/build
