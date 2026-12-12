@@ -8,7 +8,7 @@
 	import { popupMotion, sidebarDialog } from '$lib/popup-motion';
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import type { LayoutData } from './$types';
 	import ContentFooter from '$lib/components/ContentFooter.svelte';
 	import AdcashAutoTag from '$lib/components/AdcashAutoTag.svelte';
@@ -152,17 +152,26 @@
 		return isIndexablePath(pathname);
 	}
 
-	// Auto ads keep running across client-side navigation once loaded. Leaving
-	// for an ineligible route (thin, noindex, navigation-only) therefore uses a
-	// full page load so the provider script is not carried onto that page.
+	// Auto ads keep running across client-side navigation once loaded. Use a
+	// clean document when leaving for an excluded route.
 	beforeNavigate((navigation) => {
-		if (navigation.type === 'leave') return;
+		// During history traversal the browser has already selected the target
+		// entry. Canceling makes SvelteKit move history back in the other direction.
+		if (navigation.type === 'popstate' || navigation.willUnload) return;
 		if (!document.getElementById('adsense-script')) return;
 		const target = navigation.to?.url;
 		if (!target || target.origin !== location.origin) return;
 		if (isAdEligiblePath(target.pathname)) return;
 		navigation.cancel();
 		location.assign(target.href);
+	});
+
+	afterNavigate(({ type, to }) => {
+		if (type !== 'popstate' || !to || !document.getElementById('adsense-script')) return;
+		if (isAdEligiblePath(to.url.pathname)) return;
+		// Reload the committed history entry in place. Unlike assign(), this
+		// does not add an entry or discard the browser's Forward history.
+		location.reload();
 	});
 
 	function isIndexablePath(pathname: string): boolean {
