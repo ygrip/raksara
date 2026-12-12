@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import {
   resolveAdsenseConfig, toAdsenseClientId, matchesAdPath, isAdsensePathEligible,
 } from '../sveltekit/src/lib/advertising.js';
@@ -79,4 +80,38 @@ const shell = readFileSync(new URL('../sveltekit/src/routes/+layout.svelte', imp
 assert.match(shell, /<meta name="google-adsense-account" content=\{adsenseSettings.clientId\}/, 'Account metadata stays SSR');
 assert.match(shell, /client=\$\{settings.clientId\}/, 'Provider script uses normalized client ID');
 assert.match(shell, /isAdsensePathEligible\(page\.url\.pathname, settings\)/, 'No engine-owned ad route list');
+// Exercise the registered routing callbacks without loading a real ad provider.
+const callbacks = shell.match(/\bbeforeNavigate\(\(navigation\) => \{[\s\S]*?\n\t\}\);\s*afterNavigate\(\(\{ type, to \}\) => \{[\s\S]*?\n\t\}\);/);
+assert.ok(callbacks, 'Ad-route navigation callbacks are registered');
+const hooks = {};
+const actions = [];
+let scriptPresent = true;
+const origin = 'https://site.example';
+runInNewContext(callbacks[0], {
+  beforeNavigate: cb => { hooks.before = cb; },
+  afterNavigate: cb => { hooks.after = cb; },
+  document: { getElementById: id => id === 'adsense-script' && scriptPresent },
+  location: { origin, assign: url => actions.push(['assign', url]), reload: () => actions.push(['reload']) },
+  isAdEligiblePath: path => isAdsensePathEligible(path, settings),
+});
+
+function navigate(type, path, willUnload = false) {
+  const event = { type, willUnload, to: path ? { url: new URL(path, origin) } : null, cancel: () => actions.push(['cancel']) };
+  hooks.before(event);
+  if (!actions.some(([action]) => action === 'cancel')) hooks.after(event);
+  return actions.splice(0);
+}
+
+assert.deepEqual(navigate('popstate', '/blog/?q=java#results'), [['reload']], 'Back to ad-free route reloads in place');
+assert.deepEqual(navigate('popstate', '/blog/post/hello/'), [], 'Forward to eligible route is not rewritten');
+assert.deepEqual(navigate('link', '/blog/'), [['cancel'], ['assign', origin + '/blog/']], 'Ordinary links still get a clean document');
+assert.deepEqual(navigate('goto', '/privacy/'), [['cancel'], ['assign', origin + '/privacy/']], 'Programmatic navigation still gets a clean document');
+assert.deepEqual(navigate('link', '/blog/post/hello/'), []);
+assert.deepEqual(navigate('link', '/blog/', true), [], 'An existing document navigation is not intercepted');
+assert.deepEqual(navigate('leave', 'https://outside.example/', true), []);
+assert.deepEqual(navigate('popstate', null), []);
+scriptPresent = false;
+assert.deepEqual(navigate('popstate', '/blog/'), []);
+assert.deepEqual(navigate('link', '/blog/'), []);
+
 console.log('Optional AdSense configuration, legacy compatibility and per-site paths verified.');
