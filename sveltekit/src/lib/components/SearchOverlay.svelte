@@ -7,9 +7,9 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { containDialog, popupMotion } from '$lib/popup-motion';
-	import { metadataUrl } from '$lib/metadata';
+	import { loadSearchEngine, resultHref } from '$lib/aksa/search';
 
-	let { open = $bindable(false) }: { open?: boolean } = $props();
+	let { open = $bindable(false), initialQuery = '' }: { open?: boolean; initialQuery?: string } = $props();
 
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let query = $state('');
@@ -17,8 +17,8 @@
 	let loading = $state(false);
 	let placeholder = $state('Search posts, projects, pages…');
 
-	let miniSearch: unknown = null;
-	let loadPromise: Promise<void> | null = null;
+	let miniSearch: Awaited<ReturnType<typeof loadSearchEngine>> | undefined;
+	let failure = $state(false);
 
 	// Animated placeholder phrases
 	const phrases = ['Search posts…', 'Search projects…', 'Search thoughts…', 'Search tags…'];
@@ -70,30 +70,17 @@
 	}
 
 	async function ensureSearchReady() {
-		if (miniSearch) return;
-		if (loadPromise) return loadPromise;
+		failure = false;
 		loading = true;
-		placeholder = 'Loading search index…';
-		loadPromise = (async () => {
-			try {
-				const [{ default: MiniSearch }, res] = await Promise.all([
-					import('minisearch'),
-					fetch(metadataUrl('search-index.json')),
-				] as const);
-				if (!res.ok) throw new Error('Failed to load search index');
-				const serialized = await res.json();
-				miniSearch = MiniSearch.loadJSON(JSON.stringify(serialized), {
-					fields: ['title', 'body', 'tags', 'category'],
-					storeFields: ['title', 'slug', 'section', 'category'],
-				});
-			} catch (err) {
-				console.warn('[search] init failed:', err);
-				placeholder = 'Search unavailable right now';
-			} finally {
-				loading = false;
-			}
-		})();
-		return loadPromise;
+		try {
+			miniSearch = await loadSearchEngine();
+			if (open) handleInput();
+		} catch (error) {
+			console.warn('[search] Index unavailable', error);
+			failure = true;
+		} finally {
+			loading = false;
+		}
 	}
 
 	onMount(() => {
@@ -108,18 +95,16 @@
 		};
 	});
 
-	afterNavigate(() => { open = false; });
+	afterNavigate(({ from }) => { if (from) open = false; });
 	$effect(() => {
-		let cancelled = false;
 		if (open) {
-			ensureSearchReady().then(() => {
-				if (!cancelled && open && miniSearch) startPlaceholderAnimation();
-			});
+			query = initialQuery;
+			results = [];
+			void ensureSearchReady();
 		} else {
 			stopPlaceholderAnimation();
 		}
 		return () => {
-			cancelled = true;
 			stopPlaceholderAnimation();
 			if (debounce) clearTimeout(debounce);
 		};
@@ -139,19 +124,10 @@
 		stopPlaceholderAnimation();
 		debounce = setTimeout(() => {
 			if (!miniSearch || query.length < 2) { results = []; return; }
-			type Hit = { title: string; slug: string; section: string; category?: string };
-			const hits = (miniSearch as { search: (q: string, o: object) => Hit[] }).search(query, {
-				limit: 10,
-			});
-			results = hits.map((h) => {
-				let href = '/';
-				if (h.section === 'blog') href = `/blog/post/${h.slug}`;
-				else if (h.section === 'portfolio') href = `/portfolio/${h.slug}`;
-				else if (h.section === 'pages') href = `/${h.slug}`;
-				else if (h.section === 'gallery') href = '/gallery';
-				else if (h.section === 'thoughts') href = '/thoughts';
-				return { title: h.title, section: h.section, category: h.category, href };
-			});
+			results = miniSearch.search(query, { prefix: true }).slice(0, 10).map(hit => ({
+				title: hit.title, section: hit.section, category: hit.category,
+				href: resultHref(hit.section, hit.slug)
+			}));
 		}, 150);
 	}
 
@@ -187,7 +163,12 @@
 			</div>
 
 			<div class="search-overlay-results">
-				{#if results.length}
+				<span class="sr-only" role="status">{results.length} results</span>
+				{#if failure}
+					<button class="search-result-item" onclick={ensureSearchReady}>Search unavailable. Retry</button>
+				{:else if loading}
+					<div role="status">Loading search…</div>
+				{:else if results.length}
 					{#each results as r}
 						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<!-- svelte-ignore a11y_no_static_element_interactions -->

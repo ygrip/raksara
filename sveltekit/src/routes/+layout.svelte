@@ -15,7 +15,7 @@
 	import { getGiscusConfig, resolveDefaultOgImage } from '$lib/seo';
 	import { resolveAdsenseConfig, isAdsensePathEligible } from '$lib/advertising.js';
 	import { assetUrl } from '$lib/utils';
-	import { themeTokens, earlyThemeScript } from '$lib/theme';
+	import { themeTokens, themeBootstrap } from '$lib/theme';
 	import { isTaxonomyPath, isIndexableTaxonomyPath } from '$lib/taxonomy.js';
 	import { isConfiguredNoindexPath } from '$lib/indexing.js';
 
@@ -23,6 +23,8 @@
 
 	const config = $derived(data.config);
 	let AgenticTools: typeof import('$lib/components/AgenticTools.svelte').default | null = $state(null);
+	let Aksa: typeof import('$lib/aksa/Aksa.svelte').default | undefined = $state();
+	let aksa: { open: () => void } | undefined = $state();
 	let Fireflies: typeof import('$lib/components/Fireflies.svelte').default | null = $state(null);
 
 	// Enhancements load after the page; none is required for first paint.
@@ -42,6 +44,9 @@
 					.then(() => { if (!disposed) document.documentElement.classList.add('hg-divider-ready'); })
 					.catch((error) => console.warn('[ukiran] Divider unavailable; keeping the hairline.', error));
 			}
+			import('$lib/aksa/Aksa.svelte')
+				.then((module) => { if (!disposed) Aksa = module.default; })
+				.catch((error) => console.warn('[Aksa] Guide unavailable.', error));
 			if (ambient) {
 				import('$lib/components/Fireflies.svelte')
 					.then((module) => { if (!disposed) Fireflies = module.default; })
@@ -251,10 +256,21 @@
 	}
 
 	let searchOpen = $state(false);
+	let initialQuery = $state('');
+	function openSearch(query = '') {
+		initialQuery = query;
+		searchOpen = true;
+	}
 	let SearchOverlay: any = $state(null);
 	let searchOverlayPromise: Promise<void> | null = null;
 	let currentTheme = $state('dark');
 	let sidebarOpen = $state(false);
+	function openAksa() {
+		if (!sidebarOpen) return aksa?.open();
+		// Release the mobile focus trap before the native dialog takes ownership.
+		sidebarOpen = false;
+		document.getElementById('sidebar')?.addEventListener('sidebar-released', () => aksa?.open(), { once: true });
+	}
 
 	$effect(() => {
 		if (!searchOpen) return;
@@ -427,9 +443,11 @@
 
 		const onGlobalSearchKey = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') sidebarOpen = false;
-			if (event.key !== '/' || ['INPUT', 'TEXTAREA'].includes((event.target as Element)?.tagName ?? '')) return;
+			if (event.key !== '/' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+			if (document.querySelector('dialog[open], [aria-modal="true"]:not(#sidebar)')) return;
+			if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
 			event.preventDefault();
-			searchOpen = true;
+			openSearch();
 		};
 		window.addEventListener('keydown', onGlobalSearchKey);
 
@@ -495,7 +513,7 @@
 </script>
 
 <svelte:head>
-	{@html `<script>${earlyThemeScript(config ?? {})}</script>`}
+	{@html themeBootstrap(config ?? {})}
 	{@html `<style id="raksara-config-palette">${paletteStyle()}</style>`}
 	<meta name="theme-color" content={selectedAccent} />
 	<meta name="mobile-web-app-capable" content="yes" />
@@ -598,7 +616,7 @@
 			</div>
 		</div>
 
-		<button class="search-trigger glass" onclick={() => (searchOpen = true)} aria-label="Open search (press /)">
+		<button class="search-trigger glass" onclick={() => openSearch()} aria-label="Open search (press /)">
 			<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.3"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
 			<span>Search...</span>
 			<kbd>/</kbd>
@@ -634,6 +652,9 @@
 					{link.label}
 				</a>
 			{/each}
+			{#if aksa}
+				<button type="button" class="nav-link aksa-nav" onclick={openAksa}>Ask Aksa</button>
+			{/if}
 		</nav>
 	</nav>
 
@@ -647,11 +668,14 @@
 	</main>
 </div>
 
+{#if Aksa && !currentPath.startsWith('/admin')}
+	<Aksa bind:this={aksa} {nav} {openSearch} blocked={sidebarOpen || searchOpen || !!$navigating} />
+{/if}
 {#if AgenticTools}<AgenticTools />{/if}
 <AdcashAutoTag />
 
 {#if SearchOverlay}
-	<SearchOverlay bind:open={searchOpen} />
+	<SearchOverlay bind:open={searchOpen} {initialQuery} />
 {/if}
 
 {#if $navigating}
@@ -659,6 +683,7 @@
 {/if}
 
 <style>
+	.aksa-nav { text-align: left; min-height: 44px; font: inherit; cursor: pointer; }
 	#content {
 		display: flex;
 		flex-direction: column;

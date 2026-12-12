@@ -16,6 +16,7 @@
 		"@sveltejs/kit": "^2.50.2",
 		"@sveltejs/vite-plugin-svelte": "^6.2.4",
 		"@tailwindcss/vite": "^4.1.18",
+		"@types/three": "0.160.0",
 		"svelte": "^5.54.0",
 		"svelte-check": "^4.4.2",
 		"tailwindcss": "^4.1.18",
@@ -23,7 +24,10 @@
 		"vite": "^7.3.1"
 	},
 	"dependencies": {
+		"@huggingface/transformers": "4.3.2",
 		"minisearch": "^7.2.0",
-		"shaders": "^4.0.4"
+		"onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+		"shaders": "^4.0.4",
+		"three": "0.160.1"
 	}
 }

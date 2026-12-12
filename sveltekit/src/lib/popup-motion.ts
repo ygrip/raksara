@@ -77,7 +77,11 @@ export function sidebarDialog(node: HTMLElement, open: boolean) {
 		open = value;
 		clearTimeout(timer);
 		if (open && mobile.matches) dialog ??= containDialog(node);
-		else timer = setTimeout(() => { dialog?.destroy(); dialog = undefined; }, popupDuration(true));
+		else timer = setTimeout(() => {
+			dialog?.destroy();
+			dialog = undefined;
+			node.dispatchEvent(new Event('sidebar-released'));
+		}, popupDuration(true));
 	}
 	const resize = () => update(open);
 	mobile.addEventListener('change', resize);

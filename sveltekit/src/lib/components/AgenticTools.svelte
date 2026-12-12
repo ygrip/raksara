@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { loadConfig, metadataUrl } from '$lib/metadata';
+	import { loadConfig } from '$lib/metadata';
+	import { loadSearchEngine, resultHref } from '$lib/aksa/search';
 	import type { SiteConfig } from '$lib/types';
 
 	interface WebMcpSearchConfig {
@@ -42,17 +43,6 @@
 	}
 
 	type AgenticDocument = Document & { modelContext?: ModelContext };
-	type SearchEngine = {
-		search: (query: string, options: Record<string, unknown>) => Array<{
-			title: string;
-			slug: string;
-			section: string;
-			category?: string;
-			score?: number;
-		}>;
-	};
-
-	let searchEnginePromise: Promise<SearchEngine> | null = null;
 
 	function clamp(value: unknown, min: number, max: number, fallback: number): number {
 		const parsed = Number(value);
@@ -69,14 +59,6 @@
 		return normalized || 'search_site';
 	}
 
-	function resultHref(section: string, slug: string): string {
-		if (section === 'blog') return `/blog/post/${slug}/`;
-		if (section === 'portfolio') return `/portfolio/${slug}/`;
-		if (section === 'pages') return `/${slug}/`;
-		if (section === 'gallery') return '/gallery/';
-		if (section === 'thoughts') return '/thoughts/';
-		return '/';
-	}
 
 	function delay(ms: number, signal: AbortSignal): Promise<void> {
 		return new Promise((resolve) => {
@@ -177,27 +159,6 @@
 		return null;
 	}
 
-	async function loadSearchEngine(): Promise<SearchEngine> {
-		if (searchEnginePromise) return searchEnginePromise;
-
-		searchEnginePromise = (async () => {
-			const [{ default: MiniSearch }, response] = await Promise.all([
-				import('minisearch'),
-				fetch(metadataUrl('search-index.json')),
-			]);
-			if (!response.ok) {
-				throw new Error(`Unable to load search index: ${response.status}`);
-			}
-
-			const serialized = await response.json();
-			return MiniSearch.loadJSON(JSON.stringify(serialized), {
-				fields: ['title', 'body', 'tags', 'category'],
-				storeFields: ['title', 'slug', 'section', 'category'],
-			}) as unknown as SearchEngine;
-		})();
-
-		return searchEnginePromise;
-	}
 
 	async function registerSearchTool(
 		modelContext: ModelContext,
@@ -244,11 +205,10 @@
 					const limit = clamp(input.limit, 1, configuredMaximum, configuredMaximum);
 					const engine = await loadSearchEngine();
 					const hits = engine.search(query, {
-						limit,
 						prefix: true,
 						fuzzy: 0.2,
 					});
-					const results = hits.map((hit) => {
+					const results = hits.slice(0, limit).map((hit) => {
 						const path = resultHref(hit.section, hit.slug);
 						return {
 							title: hit.title,
