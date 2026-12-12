@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { Section } from './commands';
+	import { deleteModel } from './model-storage';
 	import { articleText, modelCache, modelId } from './summary';
 
 	let { headings, jump, onMood }: {
@@ -39,22 +40,14 @@
 		onMood('Confused');
 		status = 'Local summary unavailable. Check storage or connection, or use the outline below.';
 	}
-	async function start() {
+	function start() {
 		if (pending) return;
 		const request = ++generation;
 		pending = true;
 		result = '';
 		status = 'Checking available storage…';
-		onMood('Thinking');
+		onMood('Reading');
 		try {
-			const estimate = await navigator.storage?.estimate?.();
-			if (generation !== request) return;
-			if (!cached && estimate?.quota && estimate.quota - (estimate.usage ?? 0) < 320_000_000) {
-				fail();
-				status = 'Not enough space. Free at least 320 MB or use the outline.';
-				return;
-			}
-			status = 'Preparing local model…';
 			cached = true;
 			worker = new Worker(new URL('./summary.worker.ts', import.meta.url), { type: 'module' });
 			worker.onerror = fail;
@@ -69,7 +62,9 @@
 						stop();
 						onMood('Proud');
 						break;
-					default: fail();
+					default:
+						fail();
+						if (data.reason) status = data.reason;
 				}
 			};
 			deadline = setTimeout(fail, 300000);
@@ -82,7 +77,7 @@
 	async function remove() {
 		stop();
 		try {
-			await caches.delete(modelCache);
+			await deleteModel(modelCache);
 			cached = false;
 			status = 'Aksa’s model cache has been removed.';
 		} catch (error) {
@@ -94,7 +89,7 @@
 
 <h3>Page overview</h3>
 {#if text}
-	<p>{text.slice(0, 260)}{#if text.length > 260}…{/if}</p>
+	<p data-summary-preview>{text.slice(0, 260)}{#if text.length > 260}…{/if}</p>
 {:else}
 	<p>Open an article with text to use local summaries.</p>
 {/if}
@@ -113,7 +108,7 @@
 {/if}
 {#if cached && !pending}<button onclick={remove}>Delete cached model</button>{/if}
 <p role="status">{status}</p>
-{#if result}<p>{result}</p>{/if}
+{#if result}<p data-summary-result>{result}</p>{/if}
 {#each headings as item}<button class="source" onclick={() => jump(item.node)}>{item.label}</button>{/each}
 <style>
 	h3 {font-weight:650}

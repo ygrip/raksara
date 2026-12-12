@@ -1,9 +1,6 @@
 /*
- * Heritage Glass — Nusantara glassmorphism.
- * Layered last over layout.css + visual-polish.css. Ornaments are white alpha
- * masks (static/heritage, generated with fal.ai flux-pro) painted with colours
- * derived only from `--accent`, so `color` / `accent` in the site config
- * re-themes carvings, borders, buttons and dots together.
+ * Pusaka — smoked glass, parchment and antique brass.
+ * Warm metal frames the opening. Configured accents identify controls.
  */
 @font-face { font-family: 'Raksara Cormorant'; src: url('/fonts/cormorant-garamond-latin-wght-normal.woff2') format('woff2'); font-style: normal; font-weight: 300 700; font-display: swap; }
 /* Rare editorial italics use synthetic slant instead of fetching a third 40 KiB font. */
@@ -14,13 +11,13 @@
   --font-sans: 'Raksara Jakarta', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --hg-radius: 28px;
   --hg-radius-card: 20px;
-  --hg-corner: 72px;
+  --hg-scroll: url('/heritage/pusaka-scroll.svg');
+  --hg-kawung: url('/heritage/pusaka-kawung.svg');
+  --hg-rule: color-mix(in srgb, var(--hg-brass) 48%, transparent);
   --hg-ease: var(--ease-smooth-out);
-  --hg-tl: url('/heritage/ukiran-corner-tl.webp');
   --hg-tr: url('/heritage/ukiran-corner-tr.webp');
   --hg-bl: url('/heritage/ukiran-corner-bl.webp');
   --hg-br: url('/heritage/ukiran-corner-br.webp');
-  --hg-side: url('/heritage/ukiran-side.webp');
   --hg-lotus: url('/heritage/ukiran-lotus.webp');
   /* Deferred: only referenced under :root.hg-divider-ready (set after load + idle). */
   --hg-divider: url('/heritage/ukiran-divider.webp');
@@ -50,35 +47,38 @@
 }
 
 :root[data-theme='dark'] {
-  --bg-base: #111316;
-  --bg-card: rgb(22 24 27 / .7);
-  --bg-glass-heavy: rgb(18 20 23 / .93);
-  --text-primary: #f4eee4;
-  --text-secondary: #cbc2b4;
+  --bg-base: #141b1a;
+  --hg-brass: #e6b76c;
+  --hg-paper: #222d29;
+  --bg-card: rgb(34 45 41 / .78);
+  --bg-glass-heavy: rgb(29 39 36 / .97);
+  --text-primary: #fff4da;
+  --text-secondary: #d8cbb3;
   --text-tertiary: #a59c8e;
   --border-color: color-mix(in oklab, var(--accent) 16%, rgb(255 255 255 / .08));
-  --raksara-glass: rgb(22 24 28 / .52);
-  --raksara-glass-strong: rgb(22 24 28 / .78);
+  --raksara-glass: rgb(34 45 41 / .52);
+  --raksara-glass-strong: rgb(34 45 41 / .94);
   --raksara-edge-border: color-mix(in oklab, var(--accent) 18%, rgb(255 255 255 / .2));
-  --card-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 24px 48px -24px rgb(0 0 0 / .7);
-  --card-shadow-hover: 0 1px 0 rgb(255 255 255 / .06) inset, 0 28px 56px -24px rgb(0 0 0 / .75), 0 0 0 1px var(--hg-line);
+  --card-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 2px 5px -2px rgb(3 10 8 / .24), 0 9px 22px -12px rgb(3 10 8 / .4);
+  --card-shadow-hover: 0 1px 0 rgb(255 255 255 / .06) inset, 0 12px 26px -12px rgb(3 10 8 / .48), 0 0 0 1px var(--hg-line);
   /* Readable accent for text and icons on dark glass. */
   --hg-accent-text: color-mix(in oklab, var(--accent) 55%, #fff);
   --hg-code-bg: #0d1117;
   --hg-code-ink: #e6edf3;
-  --hg-surface: #202226;
+  --hg-surface: #25312d;
   --hg-panel-tint: 22%;
-  --hg-carve: .7;
+  --hg-etch: .46;
   --hg-dot: color-mix(in oklab, var(--accent) 55%, transparent);
   --hg-dot-opacity: .23;
   /* Painted frost retains the tint without sampling every moving pixel behind it. */
-  --hg-frost: rgb(24 26 31 / .86);
-  --hg-frost-card: rgb(26 28 33 / .92);
-  --hg-frost-modal: rgb(20 22 26 / .96);
+  --hg-frost: rgb(30 41 38 / .87);
+  --hg-frost-card: rgb(34 45 41 / .95);
+  --hg-frost-modal: rgb(28 38 35 / .97);
   --hg-frost-blur: none;
   --hg-sheen: linear-gradient(135deg, rgb(255 255 255 / .085) 0%, rgb(255 255 255 / .02) 34%, transparent 58%, rgb(255 255 255 / .03) 100%);
   --hg-rim: inset 0 1px 0 rgb(255 255 255 / .13), inset 0 0 0 1px rgb(255 255 255 / .025), inset 0 -1px 0 rgb(0 0 0 / .22);
   --hg-scrim: rgb(8 9 12 / .46);
+  --hg-search-scrim: rgb(8 9 12 / .8);
   --hg-lightbox-scrim: rgb(8 9 12 / .68);
   --hg-modal-shadow: 0 32px 90px -24px rgb(0 0 0 / .7), 0 0 90px -30px color-mix(in oklab, var(--accent) 45%, transparent);
   /* Component glass: painted (no backdrop blur) so embedded components stay cheap on long articles. */
@@ -93,39 +93,42 @@
   --hg-count-glow: 0 3px 10px -4px color-mix(in oklab, var(--accent) 70%, transparent);
 }
 :root[data-theme='light'] {
-  --bg-base: #f7f6f2;
+  --bg-base: #ede2c9;
+  --hg-brass: #81511d;
+  --hg-paper: #fff7e5;
   --bg-card: rgb(255 255 255 / .76);
   --bg-glass-heavy: rgb(255 255 255 / .94);
-  --text-primary: #211a12;
-  --text-secondary: #4f4537;
+  --text-primary: #302419;
+  --text-secondary: #594833;
   --text-tertiary: #6b604f;
   --border-color: color-mix(in oklab, var(--accent) 22%, rgb(40 30 20 / .1));
-  --raksara-glass: rgb(255 255 255 / .56);
-  --raksara-glass-strong: rgb(255 255 255 / .82);
+  --raksara-glass: rgb(255 247 229 / .6);
+  --raksara-glass-strong: rgb(255 247 229 / .94);
   --raksara-edge-border: color-mix(in oklab, var(--accent) 21%, rgb(40 40 50 / .13));
-  --card-shadow: 0 1px 0 #fff inset, 0 22px 44px -26px rgb(70 50 25 / .28);
-  --card-shadow-hover: 0 1px 0 #fff inset, 0 26px 52px -24px rgb(70 50 25 / .32), 0 0 0 1px var(--hg-line);
+  --card-shadow: 0 1px 0 #fff inset, 0 2px 5px -2px rgb(110 76 32 / .07), 0 8px 20px -10px rgb(110 76 32 / .12);
+  --card-shadow-hover: 0 1px 0 #fff inset, 0 10px 24px -10px rgb(110 76 32 / .16), 0 0 0 1px var(--hg-line);
   --hg-accent-text: color-mix(in oklab, var(--accent) 72%, #000);
   --hg-lo: color-mix(in oklab, var(--accent) 72%, #1c0f03);
   --hg-metal: linear-gradient(135deg, color-mix(in oklab, var(--accent) 70%, #fff) 0%, var(--accent) 40%, var(--hg-lo) 100%);
   --hg-code-bg: #ffffff;
   --hg-code-ink: #24292f;
-  --hg-surface: #fffefa;
+  --hg-surface: #fff9ed;
   --hg-panel-tint: 14%;
-  --hg-carve: .62;
+  --hg-etch: .36;
   --hg-glass-fill: linear-gradient(180deg, color-mix(in oklab, var(--accent) 22%, rgb(255 255 255 / .7)), color-mix(in oklab, var(--accent) 16%, rgb(255 255 255 / .45)));
   --hg-glass-fill-hover: linear-gradient(180deg, color-mix(in oklab, var(--accent) 30%, rgb(255 255 255 / .7)), color-mix(in oklab, var(--accent) 22%, rgb(255 255 255 / .45)));
   --hg-glass-edge: color-mix(in oklab, var(--accent) 60%, transparent);
   --hg-glass-shadow: inset 0 1px 0 #fff, 0 12px 26px -16px color-mix(in oklab, var(--accent) 60%, transparent);
   --hg-dot: color-mix(in oklab, var(--accent) 60%, transparent);
   --hg-dot-opacity: .24;
-  --hg-frost: rgb(255 255 255 / .88);
-  --hg-frost-card: rgb(255 255 255 / .94);
-  --hg-frost-modal: rgb(255 254 250 / .96);
+  --hg-frost: rgb(255 247 229 / .88);
+  --hg-frost-card: rgb(255 248 232 / .95);
+  --hg-frost-modal: rgb(255 250 239 / .97);
   --hg-frost-blur: none;
   --hg-sheen: linear-gradient(135deg, rgb(255 255 255 / .72) 0%, rgb(255 255 255 / .18) 36%, transparent 60%, rgb(255 255 255 / .28) 100%);
   --hg-rim: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / .45), inset 0 -1px 0 rgb(110 80 40 / .07);
   --hg-scrim: rgb(246 242 234 / .4);
+  --hg-search-scrim: rgb(246 242 234 / .84);
   --hg-lightbox-scrim: rgb(244 240 232 / .66);
   --hg-modal-shadow: 0 32px 80px -28px rgb(70 50 25 / .4), 0 0 90px -30px color-mix(in oklab, var(--accent) 40%, transparent);
   --hg-comp-fill: linear-gradient(180deg, rgb(255 255 255 / .9), rgb(255 255 255 / .52)), rgb(255 252 246 / .6);
@@ -171,44 +174,50 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 }
 :root .bg-noise { opacity: .014; }
 
-/* ── Shared ornament painting ────────────────────────────────────────────── */
-#sidebar::before,
-#app :is(.home-section, .page-header, .article-header, .home-hero-content, .thought-card)::before,
-#app :is(.home-section, .page-header, .article-header, .home-hero-content, .post-card, .portfolio-card, .home-info-card, .gallery-window, .thought-card)::after,
-#app .home-section-header::after, #app .content-footer::before,
-#app .gallery-list .gallery-card::after, #app .profile-card::before,
-#app .home-btn-primary::after {
-  background: var(--hg-metal);
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  pointer-events: none;
+/* Double rules mark openings, not every content card. */
+#app :is(.page-header, .article-header)::before {
+  content: ''; position: absolute; inset: 9px; pointer-events: none;
+  width: auto; height: auto; z-index: 0; mask: none; opacity: 1;
+  background: var(--hg-scroll) left top / clamp(78px, 10vw, 126px) auto no-repeat;
+  transform: rotate(180deg);
+  border: 1px solid var(--hg-rule); border-radius: calc(var(--hg-radius) - 8px);
+  outline: 1px solid var(--hg-line-soft); outline-offset: 3px;
+}
+#app :is(.home-section, .gallery-window, .gallery-card)::after,
+#app :is(.home-section, .thought-card)::before { content: none; }
+
+/* Kawung sits behind the content, with the ink fading toward the text. */
+#app :is(.page-header, .article-header, .post-card, .portfolio-card, .home-info-card, .thought-card)::after {
+  content: ''; position: absolute; pointer-events: none; z-index: -1;
+  inset: auto 1px 1px auto; width: min(44%, 168px); height: min(100%, 96px);
+  border: 0; border-radius: 0 0 var(--hg-radius-card) 0; transform: none;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 73%);
+  mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  opacity: var(--hg-etch);
+}
+#app :is(.page-header, .article-header)::after {
+  inset: 10px 10px 10px auto; width: min(56%, 380px); height: auto;
+  border-radius: calc(var(--hg-radius) - 9px);
+  background: linear-gradient(105deg, transparent 12%, var(--hg-brass));
+  mask-size: 60px 60px;
+}
+/* Two reliefs from the same drawing, with opposing orientations. */
+#app .home-hero-content::before, #app .home-hero-content::after,
+#app .profile-card::before, #sidebar::before {
+  content: ''; position: absolute; inset: 5px auto auto 5px; pointer-events: none;
+  width: var(--scroll-width, 116px); height: auto; aspect-ratio: 222 / 92;
+  background: var(--hg-scroll) center / contain no-repeat;
+  transform: none; filter: drop-shadow(0 1px 1px #29150466);
+}
+#app .home-hero-content::after, #sidebar::before {
+  inset: auto 5px 5px auto; transform: rotate(180deg);
+}
+#app .home-hero-content::before, #app .home-hero-content::after { z-index: -1; }
+#app .home-section-header::after, #app .content-footer::before, #app .home-btn-primary::after {
+  background: var(--hg-metal); pointer-events: none; mask-repeat: no-repeat;
 }
 
-/* Four carved corners on one layer; each asset already follows a rounded corner. */
-#app :is(.home-section, .page-header, .article-header, .home-hero-content)::before {
-  content: ''; position: absolute; inset: 0; z-index: -1;
-  width: auto; height: auto; border: 0; border-radius: inherit; transform: none; animation: none; filter: none;
-  opacity: var(--hg-carve);
-  -webkit-mask-image: var(--hg-tl), var(--hg-tr), var(--hg-bl), var(--hg-br);
-  mask-image: var(--hg-tl), var(--hg-tr), var(--hg-bl), var(--hg-br);
-  -webkit-mask-position: left top, right top, left bottom, right bottom;
-  mask-position: left top, right top, left bottom, right bottom;
-  -webkit-mask-size: var(--hg-corner) var(--hg-corner);
-  mask-size: var(--hg-corner) var(--hg-corner);
-}
-/* Slender carved spine centred on each side. */
-#app :is(.home-section, .page-header, .article-header, .home-hero-content)::after {
-  content: ''; position: absolute; z-index: -1;
-  inset: calc(var(--hg-corner) + 8px) 7px; width: auto; height: auto;
-  border: 0; border-radius: 0; transform: none; animation: none; filter: none;
-  opacity: calc(var(--hg-carve) * .8);
-  -webkit-mask-image: var(--hg-side), var(--hg-side); mask-image: var(--hg-side), var(--hg-side);
-  -webkit-mask-position: left center, right center; mask-position: left center, right center;
-  -webkit-mask-size: 14px min(100%, 128px); mask-size: 14px min(100%, 128px);
-}
-/* List page headers are too short for a spine; it shrank to a stray dash. */
-#app .page-header::after { display: none; }
-
-/* ── Sidebar: floating glass, carved top-left and bottom-right ───────────── */
+/* Frosted sidebar with a single carved foot. */
 #sidebar {
   border: 1px solid var(--raksara-edge-border);
   background: var(--hg-sheen), var(--hg-frost);
@@ -216,14 +225,12 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   -webkit-backdrop-filter: blur(8px);
   box-shadow: var(--card-shadow), var(--hg-rim);
 }
-#sidebar::before {
-  content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit;
-  opacity: calc(var(--hg-carve) * .8);
-  -webkit-mask-image: var(--hg-tl), var(--hg-br); mask-image: var(--hg-tl), var(--hg-br);
-  -webkit-mask-position: left top, right bottom; mask-position: left top, right bottom;
-  -webkit-mask-size: 64px 64px, 96px 96px; mask-size: 64px 64px, 96px 96px;
+#sidebar::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: var(--hg-brass); opacity: .09;
+  mask: var(--hg-kawung) right bottom / 54px 54px repeat;
+  clip-path: polygon(100% 73%, 100% 100%, 16% 100%);
 }
-#sidebar::after { display: none; }
 #sidebar > * { position: relative; z-index: 1; }
 #sidebar .logo-text, .mobile-header .logo-text { font-family: var(--hg-display); font-weight: 600; font-size: 23px; letter-spacing: 0; }
 :is(#sidebar, .mobile-header) .logo-icon {
@@ -273,17 +280,11 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app :is(.article-body, .profile-body, .markdown-body) :is(h2, h3) { font-family: var(--hg-display); font-weight: 600; letter-spacing: 0; }
 #app :is(.article-body, .profile-body, .markdown-body) h2 { font-size: 1.85em; }
 #app :is(.article-body, .profile-body, .markdown-body) h3 { font-size: 1.45em; }
-#app .home-hero-title .accent-gradient,
-#app .page-title {
-  background: linear-gradient(100deg, var(--hg-hi) 0%, var(--accent) 55%, var(--hg-hi) 100%);
-  -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; color: transparent;
-  filter: none; text-shadow: none;
-  animation: none; will-change: auto;
+#app .home-hero-title .accent-gradient, #app .page-title {
+  color: var(--text-primary); -webkit-text-fill-color: currentColor;
+  background: none; filter: none; text-shadow: none; animation: none; will-change: auto;
 }
-:root[data-theme='light'] #app :is(.home-hero-title .accent-gradient, .page-title) {
-  background-image: linear-gradient(100deg, var(--hg-lo) 0%, color-mix(in oklab, var(--accent) 80%, #000) 60%, var(--hg-lo) 100%);
-}
+
 #app .home-hero-subtitle { font-family: var(--hg-display); font-style: normal; font-weight: 500; font-size: clamp(22px, 2.1vw, 28px); color: var(--text-primary); }
 #app .home-hero-description { color: var(--text-secondary); font-size: 15.5px; line-height: 1.75; }
 #app .home-hero-eyebrow {
@@ -294,10 +295,10 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .home-hero-eyebrow::before { content: ''; position: absolute; left: 0; top: 50%; width: 28px; height: 1px; background: currentColor; opacity: .7; }
 #app .home-hero-work a { color: var(--text-primary); text-decoration-color: var(--hg-line); text-underline-offset: 5px; }
 #app .home-hero-work a:hover { text-decoration-color: var(--hg-accent-text); }
-#app :is(.post-card-category, .portfolio-card-tags .tag, .home-info-card-tags .tag) { text-transform: uppercase; letter-spacing: .14em; font-size: 10.5px; font-weight: 700; }
+#app :is(.post-card-category, .portfolio-card-tags .tag, .home-info-card-tags .tag) { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; font-weight: 600; }
 
 /* ── Bento frames ────────────────────────────────────────────────────────── */
-#app :is(.home-section, .page-header, .article-header) {
+#app :is(.page-header, .article-header) {
   position: relative;
   border: 1px solid var(--raksara-edge-border);
   border-radius: var(--hg-radius);
@@ -307,7 +308,10 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   box-shadow: var(--card-shadow), var(--hg-rim);
   isolation: isolate;
 }
-#app .home-section { padding: clamp(28px, 3.4vw, 44px) clamp(28px, 4.4vw, 56px); margin-inline: clamp(0px, 1.2vw, 14px); }
+#app .home-section {
+  padding: 16px clamp(18px, 2.4vw, 32px); margin-inline: clamp(0px, 1.2vw, 14px);
+  background: none; border: 0; box-shadow: none; backdrop-filter: none;
+}
 #app :is(.page-header, .article-header) { padding: clamp(28px, 3.6vw, 44px) clamp(30px, 4.6vw, 60px); margin-bottom: 28px; }
 
 #app .home-section-header { position: relative; padding-bottom: 26px; margin-bottom: 20px; align-items: flex-end; }
@@ -322,6 +326,12 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   width: 132px; height: 16px; opacity: .85; background: var(--hg-metal);
   -webkit-mask: var(--hg-divider) left center / contain no-repeat; mask: var(--hg-divider) left center / contain no-repeat;
 }
+#app .home-section-header::before {
+  content: ''; position: absolute; inset: auto 0 0 140px; height: 18px;
+  pointer-events: none; opacity: var(--hg-etch);
+  background: linear-gradient(90deg, transparent, var(--hg-brass) 20%, var(--hg-brass) 75%, transparent);
+  mask: var(--hg-kawung) center / 36px 36px repeat-x;
+}
 #app .home-section-header > a {
   white-space: nowrap; flex-shrink: 0;
   border: 1px solid var(--hg-line); border-radius: 999px; padding: 8px 16px; font-size: 12.5px; font-weight: 600;
@@ -331,7 +341,9 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .home-section-header > a:hover { background: color-mix(in oklab, var(--accent) 18%, transparent); border-color: var(--hg-accent-text); }
 #app .home-section-desc { color: var(--text-secondary); }
 
-/* Cards: quiet glass with one carved bottom-right corner. */
+#app :is(.post-card, .portfolio-card, .home-info-card, .thought-card) {
+  position: relative; isolation: isolate;
+}
 #app :is(.post-card, .portfolio-card, .home-info-card, .home-link-item, .gallery-window, .gallery-card) {
   border: 1px solid var(--border-color);
   border-radius: var(--hg-radius-card);
@@ -352,16 +364,7 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 @media (max-width: 600px) {
   #app .home-section-links .home-links-list { grid-template-columns: 1fr; }
 }
-#app :is(.post-card, .portfolio-card, .home-info-card, .gallery-window)::after {
-  content: ''; position: absolute; z-index: 1; inset: auto 0 0 auto;
-  width: 52px; height: 52px; border: 0; border-radius: 0 0 var(--hg-radius-card) 0; transform: none;
-  opacity: calc(var(--hg-carve) * .55);
-  -webkit-mask-image: var(--hg-br); mask-image: var(--hg-br);
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-  transition: opacity .3s var(--hg-ease);
-}
 #app :is(.post-card, .portfolio-card, a.home-info-card-link, .home-link-item, .gallery-window):hover { border-color: var(--hg-line); box-shadow: var(--card-shadow-hover), var(--hg-rim); }
-#app :is(.post-card, .portfolio-card, .home-info-card, .gallery-window):hover::after { opacity: var(--hg-carve); }
 /* List thumbnails meet the card's left edge; the edge against the text stays square. */
 #app .post-card-thumb { border-radius: var(--hg-radius-card) 0 0 var(--hg-radius-card); }
 #app .home-section .post-card { display: flex; flex-direction: column; padding: 10px; }
@@ -372,6 +375,17 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .home-section .post-card-body { display: flex; flex-direction: column; flex: 1; justify-content: flex-start; padding: 18px 12px 20px; }
 #app .home-section .post-card-title { margin-top: 0; min-height: 3.6em; line-height: 1.2; text-wrap: pretty; }
 #app .home-section .post-card-summary { margin-bottom: 16px; }
+#app .home-section .post-card:only-child { grid-column: 1 / -1; }
+#app .home-section .post-card:only-child .post-card-title { min-height: 0; }
+#app .home-section .thoughts-list { align-items: start; }
+#app .home-section .thought-card { height: auto; }
+@media (min-width: 760px) {
+  #app .home-section .post-card.has-thumb:only-child { flex-direction: row; }
+  #app .home-section .post-card:only-child .post-card-thumb {
+    width: 34%; aspect-ratio: auto; border-radius: var(--hg-radius-card) 0 0 var(--hg-radius-card);
+  }
+  #app .home-section .post-card:only-child .post-card-body { padding: 24px; }
+}
 #app .home-section .post-card-meta { margin-top: auto; gap: 8px; padding-right: 0; }
 #app .post-card-body { display: flex; flex-direction: column; }
 /* Preserve a readable metadata hierarchy even beside a narrow thumbnail:
@@ -451,6 +465,7 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 }
 #app .post-card-tags:not(:has(.tag)) { display: none; }
 #app .post-card-tags .tag {
+  font-size: 12px;
   display: block;
   flex: 0 1 auto;
   box-sizing: border-box;
@@ -480,16 +495,7 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
    (the lightbox shows it uncropped), and no per-photo colour wash tints the card. */
 #app .gallery-list .gallery-card { grid-template-rows: auto 1fr; overflow: hidden; }
 #app .gallery-list .gallery-card::before { display: none; }
-#app .gallery-list .gallery-card::after {
-  content: ''; position: absolute; z-index: 1; inset: auto 0 0 auto; top: auto;
-  width: 52px; height: 52px; border: 0; border-radius: 0 0 var(--hg-radius-card) 0;
-  opacity: calc(var(--hg-carve) * .55);
-  -webkit-mask-image: var(--hg-br); mask-image: var(--hg-br);
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-  transition: opacity .3s var(--hg-ease);
-}
 #app .gallery-list .gallery-card:is(:hover, :focus-within) { border-color: var(--hg-line); box-shadow: var(--card-shadow-hover), var(--hg-rim); }
-#app .gallery-list .gallery-card:is(:hover, :focus-within)::after { opacity: var(--hg-carve); }
 #app .gallery-list .gallery-card-img {
   margin: 10px 10px 0; width: auto; height: auto; min-height: 0; block-size: auto; aspect-ratio: 4 / 3;
   border-radius: calc(var(--hg-radius-card) - 8px);
@@ -522,15 +528,6 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 #app .thought-card:hover { transform: none; border-color: var(--hg-line); box-shadow: var(--card-shadow-hover), var(--hg-rim); }
-#app .thought-card::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; width: auto; height: auto; font-size: 0;
-  border-radius: inherit; opacity: calc(var(--hg-carve) * .7);
-  -webkit-text-fill-color: initial;
-  -webkit-mask-image: var(--hg-tr), var(--hg-bl); mask-image: var(--hg-tr), var(--hg-bl);
-  -webkit-mask-position: right top, left bottom; mask-position: right top, left bottom;
-  -webkit-mask-size: 64px 64px; mask-size: 64px 64px;
-}
-#app .thought-card::after { display: none; }
 #app .thought-body {
   margin: 0; padding: 0; border: 0;
   font-family: var(--hg-display); font-style: italic; font-weight: 500;
@@ -711,6 +708,9 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app :is(a.blog-dir-chip, a.tag, a.post-card-category):focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 3px; }
 #app :is(a.tag, a.post-card-category) { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; }
 #app :is(.dir-search-input, .dir-sort-select) { color: var(--text-primary); background: var(--hg-surface); min-height: 44px; }
+@media (max-width: 767px) {
+  #app :is(.dir-search-input, .dir-sort-select) { font-size: 16px; }
+}
 #app .dir-search-input::placeholder { color: var(--text-secondary); opacity: 1; }
 #app :is(.dir-search-input, .dir-sort-select):focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 3px; }
 
@@ -718,10 +718,8 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .article-body :is(a.prose-link, p > a:not([class]):not([href^='#']), li > a:not([class]):not([href^='#']), td > a:not([class]):not([href^='#'])) {
   color: var(--hg-accent-text); font-weight: 600; text-decoration: underline;
   text-decoration-thickness: 1px; text-underline-offset: .22em; text-decoration-skip-ink: auto;
-  overflow-wrap: anywhere; border-radius: 10px;
-  background: var(--hg-tint); border: 1px solid var(--hg-line);
-  padding: .28em .45em; line-height: 2.2;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  overflow-wrap: anywhere; line-height: inherit;
+  background: none; padding: 0; border: 0;
 }
 #app .article-body :is(a.prose-link, p > a:not([class]):not([href^='#']), li > a:not([class]):not([href^='#']), td > a:not([class]):not([href^='#'])):hover {
   color: var(--text-primary); text-decoration-thickness: 2px;
@@ -730,6 +728,8 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .article-body :is(p, li, td) a:not([class]):not([href^='#']) {
   color: var(--hg-accent-text); text-decoration: underline;
 }
+#app .article-body :is(p, li, td) a.prose-link .link-site-icon { display: none; }
+#app .article-body > :is(p, ul, ol, blockquote) { max-width: 72ch; }
 #app .article-body a:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 3px; }
 #app .prose-link .link-external { display: inline-block; margin-left: .2em; font-size: .85em; text-decoration: none; }
 #app .link-new-tab { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -809,22 +809,54 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 }
 #app .home-hero.dot-hero .home-hero-copy::before { display: none; }
 #app .home-hero.dot-hero .home-hero-content {
-  --hg-corner: 108px;
+  --scroll-width: clamp(160px, 16vw, 236px);
+  --frame-inset: 15px;
   width: min(1080px, calc(100% - 64px));
   min-height: 580px;
-  padding: clamp(40px, 5vw, 68px) clamp(40px, 5vw, 72px);
+  padding: clamp(62px, 6vw, 88px) clamp(30px, 3.5vw, 56px);
   margin-top: 28px;
-  grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+  gap: clamp(20px, 2vw, 32px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   border: 1px solid var(--raksara-edge-border);
   border-radius: calc(var(--hg-radius) + 6px);
   /* No backdrop blur: the DotField portrait behind must stay crisp. */
   backdrop-filter: none; -webkit-backdrop-filter: none;
   background: linear-gradient(100deg, var(--raksara-glass-strong) 0%, var(--raksara-glass) 45%, transparent 76%);
-  box-shadow: var(--card-shadow), inset 0 1px 0 rgb(255 255 255 / .12);
+  box-shadow: var(--card-shadow), var(--hg-rim);
   isolation: isolate;
 }
-/* Soft halo behind the portrait. */
-#app .home-hero.dot-hero .home-hero-visual { position: relative; }
+#app .home-hero-content .folio-rule {
+  position: absolute; inset: var(--frame-inset); z-index: -2; pointer-events: none;
+  border: 1px solid var(--hg-rule); border-radius: calc(var(--hg-radius) - 10px);
+  outline: 1px solid var(--hg-rule); outline-offset: 4px;
+}
+/* The etched repeat fades away from the face and logo. */
+#app .home-hero-visual::after {
+  content: ''; position: absolute; inset: -12% -6% -10% -8%; pointer-events: none;
+  mask: var(--hg-kawung) center / 56px 56px repeat;
+  background:
+    radial-gradient(ellipse 38% 45% at 68% 29%, var(--hg-brass), transparent 94%),
+    radial-gradient(ellipse 34% 39% at 31% 69%, var(--hg-brass), transparent 92%);
+  opacity: calc(var(--hg-etch) * .52);
+}
+/* DotField contains each source at its own aspect ratio inside this shared slot. */
+#app .home-hero.dot-hero .home-hero-visual {
+  position: relative;
+  width: min(100%, 460px);
+  justify-self: center;
+  height: auto;
+  aspect-ratio: 1 / 1.1;
+}
+@media (min-width: 861px) {
+  #app .home-hero.dot-hero .home-hero-copy { container-type: inline-size; }
+  #app .home-hero.dot-hero .home-hero-title {
+    margin-right: 0;
+    font-size: clamp(46px, 18cqi, 90px);
+  }
+}
+@media (max-width: 860px) {
+  #app .home-hero.dot-hero .home-hero-visual { max-width: 390px; }
+}
 #app .home-hero.dot-hero .home-hero-visual::before {
   content: ''; position: absolute; left: 50%; top: 50%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
   translate: -50% -50%;
@@ -834,6 +866,15 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   background: radial-gradient(circle, color-mix(in oklab, var(--accent) 20%, transparent) 0%, color-mix(in oklab, var(--accent) 6%, transparent) 45%, transparent 68%);
 }
 #app .home-hero-actions { gap: 10px; }
+@media (max-width: 360px) {
+  #app .home-hero.dot-hero .home-hero-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  #app #taxonomy-results.blog-dir-folders { display: flex; flex-wrap: wrap; gap: 8px; }
+  #app #taxonomy-results .blog-dir-chip { width: auto; max-width: 100%; padding-inline: 10px; gap: 6px; overflow-wrap: anywhere; }
+  #app #taxonomy-results .blog-dir-chip svg { display: none; }
+  #app #taxonomy-results .blog-dir-count { min-width: 26px; padding-inline: 6px; }
+}
 
 /* Profile hero: static dots and light. Animating these full-bleed layers under the glass card's
    backdrop blur re-blurs every frame and starves the GPU; the cover shader carries the motion. */
@@ -893,7 +934,16 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .article-body th { background: color-mix(in srgb, var(--hg-accent-text) 20%, var(--hg-surface)); color: var(--text-primary); font-weight: 750; }
 #app .article-body tbody tr:nth-child(even) > td { background: color-mix(in srgb, var(--hg-accent-text) 7%, var(--hg-surface)); }
 #app .article-body tbody tr:hover > td { background: color-mix(in srgb, var(--hg-accent-text) 14%, var(--hg-surface)); }
-#app .article-body { border: 1px solid var(--border-color); border-radius: var(--hg-radius); background: var(--raksara-glass-strong); }
+/* Close the manuscript below the prose rather than printing through it. */
+body:not(.reading-mode) #app .article-body::after {
+  content: ''; display: block; pointer-events: none; margin: 32px auto 0;
+  width: min(70%, 264px); height: 32px; background: var(--hg-brass);
+  mask: var(--hg-divider) center / contain no-repeat;
+}
+#app .article-body {
+  border: 1px solid var(--border-color); border-radius: var(--hg-radius-card);
+  background: var(--hg-paper); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
 #app .content-footer { position: relative; border: 1px solid var(--raksara-edge-border); padding: 38px 28px 28px; background: linear-gradient(120deg, var(--hg-tint), transparent), var(--raksara-glass-strong); border-radius: var(--hg-radius-card); gap: 24px; backdrop-filter: none; -webkit-backdrop-filter: none; }
 #app .content-footer-links a { min-height: 44px; display: inline-flex; align-items: center; }
 /* On phones the breadcrumb owns a full row; controls never squeeze it into a capsule. */
@@ -942,16 +992,9 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   background: var(--bg-glass-heavy);
   /* Do not re-blur the animated cover on every GPU frame. */
   backdrop-filter: none; -webkit-backdrop-filter: none;
-  box-shadow: var(--card-shadow), 0 30px 70px -30px rgb(0 0 0 / .55);
+  box-shadow: var(--card-shadow-hover), var(--hg-rim);
 }
-#app .profile-card::before {
-  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
-  opacity: calc(var(--hg-carve) * .8);
-  -webkit-mask-image: var(--hg-tl), var(--hg-br); mask-image: var(--hg-tl), var(--hg-br);
-  -webkit-mask-size: 64px 64px; mask-size: 64px 64px;
-  -webkit-mask-position: top left, bottom right; mask-position: top left, bottom right;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-}
+#app .profile-card::before { --scroll-width: 88px; }
 #app .profile-card > :not(.profile-card-share) { position: relative; z-index: 1; }
 #app .profile-info h1 { color: var(--text-primary); font-size: clamp(34px, 4.2vw, 50px); line-height: 1; letter-spacing: -.01em; text-shadow: none; }
 #app .profile-role {
@@ -1065,7 +1108,7 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   }
 }
 @media (max-width: 768px) {
-  :root { --hg-corner: 52px; --hg-radius: 22px; }
+  :root { --hg-radius: 22px; }
   #app .home-section { margin-inline: 0; padding: 24px 20px; }
   #app .home-section-header { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   #app .home-section-header h2 { width: 100%; font-size: clamp(27px, 8vw, 34px); }
@@ -1075,8 +1118,8 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   #app .article-body .thought-bubble { padding: 28px 22px 22px; }
   #app .content-footer { flex-wrap: wrap; gap: 20px; padding-inline: 20px; }
   #app .content-footer-links { flex-wrap: wrap; }
-  #app :is(.home-section, .page-header, .article-header, .home-hero-content)::after { display: none; }
-  #app .home-hero.dot-hero .home-hero-content { --hg-corner: 72px; width: calc(100% - 24px); min-height: 0; margin-top: 16px; padding: 20px 22px 30px; }
+  #app .home-hero.dot-hero .home-hero-content { --scroll-width: 108px; width: calc(100% - 24px); min-height: 0; margin-top: 42px; padding: 10px 22px 48px; --frame-inset: 11px; }
+  #app .home-hero-visual::after { inset: -8% -3% 0; mask-size: 44px 44px; }
   #app .home-hero-title { font-size: clamp(46px, 13vw, 60px); }
   #app .home-btn { flex: 1 1 auto; justify-content: center; }
   #app .thought-card { padding: 28px 22px 18px; }
@@ -1161,27 +1204,27 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 /* Documentation index: editorial glass cards, not generic feature tiles.
    The number establishes list order; the arrow identifies the whole card as a link. */
 #app .component-list-wrap { margin: 24px 0; }
-#app .component-list-search-wrap { position: relative; display: flex; align-items: center; margin-bottom: 16px; }
+#app .component-list-search-wrap { position: relative; display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
 #app .component-list-search {
   width: 100%;
   min-width: 0;
   min-height: 52px;
-  padding: 12px 105px 12px 48px;
+  padding: 12px 14px 12px 48px;
   border: 1px solid var(--hg-line-strong);
   border-radius: 18px;
   background: var(--hg-sheen), var(--hg-frost-card);
   color: var(--text-primary);
   box-shadow: var(--hg-rim), var(--card-shadow);
-  font-size: 15px;
+  font-size: 16px;
 }
 #app .component-list-search::placeholder { color: var(--text-secondary); }
 #app .component-list-search-icon {
-  position: absolute; z-index: 1; left: 18px;
+  position: absolute; z-index: 1; left: 18px; top: 17px;
   color: var(--hg-accent-text);
   pointer-events: none;
 }
 #app .component-list-filter-count {
-  position: absolute; right: 42px; z-index: 1;
+  margin: 6px 0 0 auto;
   color: var(--text-secondary);
   font-size: 12px; font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -1404,34 +1447,38 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
     radial-gradient(40% 90% at 4% 100%, color-mix(in oklab, var(--accent) 7%, transparent), transparent 70%),
     var(--hg-sheen), var(--hg-frost);
 }
-#app .page-header::after {
-  display: block; content: ''; position: absolute; inset: -1px; z-index: 0; padding: 1px;
-  border-radius: inherit; opacity: 1; pointer-events: none;
-  background: linear-gradient(155deg, rgb(255 255 255 / .5), rgb(255 255 255 / .06) 26%, transparent 50%, color-mix(in oklab, var(--accent) 55%, transparent) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-:root[data-theme='light'] #app .page-header::after {
-  background: linear-gradient(155deg, #fff, rgb(255 255 255 / .4) 30%, transparent 55%, color-mix(in oklab, var(--accent) 45%, transparent) 100%);
-}
 
+
+::highlight(aksa-find) {
+  background-color: var(--hg-brass);
+  color: var(--hg-paper);
+}
 /* Shared overlay scrim: the page stays visible as soft, tinted frosted glass. */
 :root :is(.search-overlay-backdrop, .mermaid-viewer-overlay) {
   background: radial-gradient(circle at 50% 18%, color-mix(in oklab, var(--accent) 15%, transparent), transparent 36rem), var(--hg-scrim);
   backdrop-filter: blur(12px) saturate(1.35);
   -webkit-backdrop-filter: blur(12px) saturate(1.35);
 }
+:root .search-overlay-backdrop { background-color: var(--hg-search-scrim); }
 :root .sidebar-overlay {
   background: radial-gradient(circle at 16% 20%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 22rem), var(--hg-scrim) !important;
   backdrop-filter: blur(12px) saturate(1.35);
   -webkit-backdrop-filter: blur(12px) saturate(1.35);
 }
-/* Modal panels: frosted plates with a lit rim and an accent bloom. */
+/* Keep header controls visible when the viewport is shorter than the results. */
+:root .search-overlay-content {
+  display: flex; flex-direction: column; max-height: calc(100dvh - 12vh - 16px);
+}
+:root .search-overlay-header { flex: none; }
+:root .search-overlay-results { min-height: 0; overscroll-behavior: contain; }
+:root .mermaid-viewer-dialog { max-height: 100dvh; min-width: 0; }
+:root .mermaid-viewer-toolbar { padding-top: max(10px, env(safe-area-inset-top)); }
+/* Use the frame as the ornament; keep text, images and diagrams clear. */
 :root :is(.search-overlay-content, .mermaid-viewer-dialog) {
   background: var(--hg-sheen), var(--hg-frost-modal);
   backdrop-filter: none; -webkit-backdrop-filter: none;
-  box-shadow: var(--hg-rim), 0 0 0 1px color-mix(in oklab, var(--accent) 8%, transparent), var(--hg-modal-shadow);
+  border-color: var(--hg-rule);
+  box-shadow: var(--hg-rim), 0 0 0 1px var(--hg-rule), var(--hg-modal-shadow);
 }
 :root .search-overlay-header {
   background: color-mix(in oklab, var(--hg-surface) 55%, transparent);
@@ -1453,18 +1500,21 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
    backwards so no transform lingers to re-parent fixed descendants. */
 .gallery-lightbox-overlay > figure {
   animation: hg-modal-in var(--duration-fast) var(--ease-smooth-out) backwards;
+  max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
+  padding-block: 8px;
 }
 @keyframes hg-modal-in { from { opacity: 0; transform: scale(var(--scale-large)); } }
 .gallery-lightbox-overlay .glb-image {
   border-radius: 18px;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .16), var(--hg-modal-shadow);
+  box-shadow: 0 0 0 1px var(--hg-rule), var(--hg-modal-shadow);
+  max-height: min(72dvh, max(110px, 100dvh - 180px));
 }
 .gallery-lightbox-overlay :is(.glb-nav, .glb-close) {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   border: 1px solid var(--raksara-edge-border); color: var(--glb-ink);
   background: var(--hg-sheen), var(--hg-frost-modal);
   backdrop-filter: none; -webkit-backdrop-filter: none;
-  box-shadow: var(--hg-rim), 0 10px 26px -12px rgb(0 0 0 / .45);
+  box-shadow: var(--hg-rim), var(--card-shadow);
   font-size: 24px; line-height: 1;
   transition: transform .2s var(--hg-ease), border-color .2s ease;
 }
@@ -1475,21 +1525,22 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 .gallery-lightbox-overlay .glb-dot { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in oklab, var(--glb-ink) 35%, transparent); transition: width .25s var(--hg-ease), background .25s ease; }
 .gallery-lightbox-overlay .glb-dot.active { width: 20px; background: var(--hg-accent-text); }
 .gallery-lightbox-overlay .glb-count { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Caption: no plate. Text sits on the frosted scrim under a short accent hairline. */
+/* Keep the caption readable on either theme, regardless of the photo behind it. */
 .gallery-lightbox-overlay .glb-caption {
   --glb-halo: 0 1px 14px rgb(0 0 0 / .55);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  margin-top: 18px; padding: 0 12px; max-width: 64ch; border: 0; background: none; box-shadow: none;
+  margin-top: 14px; padding: 12px 16px; max-width: 64ch;
+  border: 1px solid var(--hg-rule); border-radius: 16px; background: var(--hg-frost-modal); box-shadow: var(--card-shadow);
 }
 :root[data-theme='light'] .gallery-lightbox-overlay .glb-caption { --glb-halo: 0 1px 12px rgb(255 255 255 / .9); }
 .gallery-lightbox-overlay .glb-caption::before {
-  content: ''; width: 36px; height: 2px; margin-bottom: 6px; border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--hg-accent-text), transparent);
+  content: ''; width: 48px; height: 1px; margin-bottom: 3px;
+  background: linear-gradient(90deg, transparent, var(--hg-brass), transparent);
 }
 .gallery-lightbox-overlay .glb-caption p { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 600; letter-spacing: .01em; line-height: 1.5; text-shadow: var(--glb-halo); }
 .gallery-lightbox-overlay .glb-caption .glb-desc { color: var(--text-secondary); font-size: 14px; font-weight: 400; text-shadow: var(--glb-halo); }
 .gallery-lightbox-overlay .glb-desc-toggle { margin: 0; color: var(--hg-accent-text); font-weight: 600; text-underline-offset: .25em; text-shadow: var(--glb-halo); }
-.gallery-lightbox-overlay :is(.glb-nav, .glb-close) { background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), 0 10px 26px -12px rgb(0 0 0 / .45); }
+.gallery-lightbox-overlay :is(.glb-nav, .glb-close) { background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), var(--card-shadow); }
 
 /* ── Glossy counters: tags, folders, chapters, gallery ───────────────────── */
 #app :is(.blog-dir-count, .chapters-dir-badge, .tag-count), .gallery-lightbox-overlay .glb-count {
@@ -1578,7 +1629,7 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
   border: 1px solid var(--raksara-edge-border); border-radius: 10px; color: var(--text-primary);
   background: var(--hg-sheen), var(--hg-frost-modal);
   backdrop-filter: none; -webkit-backdrop-filter: none;
-  box-shadow: var(--hg-rim), 0 10px 24px -12px rgb(0 0 0 / .5);
+  box-shadow: var(--hg-rim), var(--card-shadow);
 }
 
 /* File attachment: glossy icon well, extension badge and download button. */
@@ -1624,7 +1675,7 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 #app .video-player:hover .video-player-play { transform: scale(1.08); }
 
 /* Carousel: glossy glass arrows. */
-#app .content-carousel-btn { border: 1px solid var(--raksara-edge-border); background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), 0 10px 24px -12px rgb(0 0 0 / .5); }
+#app .content-carousel-btn { border: 1px solid var(--raksara-edge-border); background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), var(--card-shadow); }
 #app .content-carousel-btn:hover { border-color: var(--hg-line-strong); }
 
 
@@ -1639,6 +1690,12 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
   #sidebar, .mobile-header, #app :is(.home-section, .page-header, .article-header, .home-hero-content, .post-card, .portfolio-card, .home-info-card, .thought-card, .content-carousel-slide) {
     background: var(--bg-glass-heavy); backdrop-filter: none; -webkit-backdrop-filter: none;
   }
+}
+@media (forced-colors: active), print, (prefers-reduced-transparency: reduce) {
+  #app .home-hero-visual::after, #sidebar::after, #app .profile-card::before,
+  #app .home-section-header::before, body:not(.reading-mode) #app .article-body::after,
+  #app :is(.page-header, .article-header, .post-card, .portfolio-card, .home-info-card, .thought-card)::after { display: none; }
+  #app :is(.page-header, .article-header)::before { background: none; }
 }
 @media (forced-colors: active) {
   #app :is(.blog-dir-count, .chapters-dir-badge, .tag-count, .file-attachment-badge, .component-card-status), .gallery-lightbox-overlay .glb-count { border-color: CanvasText; }

@@ -7,7 +7,7 @@
 	import './tab-container.css';
 	import { popupMotion, sidebarDialog } from '$lib/popup-motion';
 	import { onMount } from 'svelte';
-	import { navigating, page } from '$app/stores';
+	import { navigating, page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import type { LayoutData } from './$types';
 	import ContentFooter from '$lib/components/ContentFooter.svelte';
@@ -24,7 +24,6 @@
 	const config = $derived(data.config);
 	let AgenticTools: typeof import('$lib/components/AgenticTools.svelte').default | null = $state(null);
 	let Aksa: typeof import('$lib/aksa/Aksa.svelte').default | undefined = $state();
-	let aksa: { open: () => void } | undefined = $state();
 	let Fireflies: typeof import('$lib/components/Fireflies.svelte').default | null = $state(null);
 
 	// Enhancements load after the page; none is required for first paint.
@@ -44,9 +43,11 @@
 					.then(() => { if (!disposed) document.documentElement.classList.add('hg-divider-ready'); })
 					.catch((error) => console.warn('[ukiran] Divider unavailable; keeping the hairline.', error));
 			}
-			import('$lib/aksa/Aksa.svelte')
-				.then((module) => { if (!disposed) Aksa = module.default; })
-				.catch((error) => console.warn('[Aksa] Guide unavailable.', error));
+			if (config.aksa?.enabled !== false) {
+				import('$lib/aksa/Aksa.svelte')
+					.then((module) => { if (!disposed) Aksa = module.default; })
+					.catch((error) => console.warn('[Aksa] Guide unavailable.', error));
+			}
 			if (ambient) {
 				import('$lib/components/Fireflies.svelte')
 					.then((module) => { if (!disposed) Fireflies = module.default; })
@@ -103,15 +104,15 @@
 	const adsenseSettings = $derived(resolveAdsenseConfig(config));
 	const giscusEnabled = $derived(config ? (getGiscusConfig(config)?.enabled ?? false) : false);
 	const googleVerificationTokens = $derived(config ? getGoogleVerificationTokens(config) : []);
-	const currentPath = $derived($page.url.pathname);
-	const routeUsesLocalFooter = $derived(LOCAL_FOOTER_ROUTES.has($page.route.id ?? ''));
+	const currentPath = $derived(page.url.pathname);
+	const routeUsesLocalFooter = $derived(LOCAL_FOOTER_ROUTES.has(page.route.id ?? ''));
 	const canonicalHref = $derived(buildCanonicalHref(currentPath));
 	const routeOwnsCanonical = $derived(currentPath.startsWith('/blog/post/') || (isTaxonomyPath(currentPath) && !isIndexableTaxonomyPath(currentPath, config)));
 	const routeOwnsSocialMeta = $derived(routeHasOwnSocialMeta(currentPath));
 	const robotsContent = $derived(isIndexablePath(currentPath) ? 'index, follow' : shouldFollowPath(currentPath) ? 'noindex, follow' : 'noindex, nofollow');
 	// Used for absolute OG image URLs (WhatsApp / social platforms require https://)
 	const siteRoot = $derived(
-		String(config?.site_url || config?.url || $page.url.origin).replace(/\/+$/, '')
+		String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '')
 	);
 	const defaultOgImage = $derived(resolveDefaultOgImage(currentPath, siteRoot, config?.og_defaults));
 	function isActiveLink(href: string): boolean {
@@ -122,7 +123,7 @@
 	}
 
 	function buildCanonicalHref(pathname: string): string {
-		const siteUrl = String(config?.site_url || config?.url || $page.url.origin).replace(/\/+$/, '');
+		const siteUrl = String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '');
 		if (!pathname || pathname === '/') return `${siteUrl}/`;
 		const cleanPath = `/${pathname.replace(/^\/+/, '').replace(/\/+$/, '')}/`;
 		return `${siteUrl}${cleanPath}`;
@@ -265,12 +266,6 @@
 	let searchOverlayPromise: Promise<void> | null = null;
 	let currentTheme = $state('dark');
 	let sidebarOpen = $state(false);
-	function openAksa() {
-		if (!sidebarOpen) return aksa?.open();
-		// Release the mobile focus trap before the native dialog takes ownership.
-		sidebarOpen = false;
-		document.getElementById('sidebar')?.addEventListener('sidebar-released', () => aksa?.open(), { once: true });
-	}
 
 	$effect(() => {
 		if (!searchOpen) return;
@@ -444,8 +439,10 @@
 		const onGlobalSearchKey = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') sidebarOpen = false;
 			if (event.key !== '/' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-			if (document.querySelector('dialog[open], [aria-modal="true"]:not(#sidebar)')) return;
-			if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
+			if (searchOpen || document.querySelector('dialog[open], [aria-modal="true"]:not(#sidebar,.search-overlay)')) return;
+			// During the outro focus still belongs to the closing search input.
+			if (event.target instanceof HTMLElement && !event.target.closest('.search-overlay') &&
+				(event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
 			event.preventDefault();
 			openSearch();
 		};
@@ -461,9 +458,9 @@
 			&& (!isLocalHost || settings.allowLocalhost);
 		const injectAdsense = () => {
 			if (!canLoad || (settings.loadStrategy === 'interaction' && !interacted)) return;
-			if (!isAdsensePathEligible($page.url.pathname, settings)) return;
+			if (!isAdsensePathEligible(page.url.pathname, settings)) return;
 			// Never serve ads on pages the site itself marks as not worth indexing.
-			if (!isIndexablePath($page.url.pathname)) return;
+			if (!isIndexablePath(page.url.pathname)) return;
 			if (document.getElementById('adsense-script')) return;
 			const script = document.createElement('script');
 			script.id = 'adsense-script';
@@ -483,8 +480,11 @@
 		}
 		// Subscribe to route changes so interacting on an excluded page does not
 		// permanently prevent ad initialization on subsequent allowed pages.
-		const unsubscribeAdRoute = canLoad ? page.subscribe(() => injectAdsense()) : () => {};
-		if (settings.loadStrategy === 'immediate') injectAdsense();
+		const unsubscribeAdRoute = $effect.root(() => {
+			$effect(() => {
+				if (canLoad && page.url.pathname) injectAdsense();
+			});
+		});
 
 		return () => {
 			document.removeEventListener('load', onImageLoad, true);
@@ -502,7 +502,11 @@
 	});
 
 	function toggleTheme() {
-		const next = currentTheme === 'dark' ? 'light' : 'dark';
+		if (currentTheme === 'dark') setTheme('light');
+		else setTheme('dark');
+	}
+
+	function setTheme(next: 'dark' | 'light') {
 		currentTheme = next;
 		document.documentElement.setAttribute('data-theme', next);
 		try { localStorage.setItem('raksara-theme', next); }
@@ -652,9 +656,6 @@
 					{link.label}
 				</a>
 			{/each}
-			{#if aksa}
-				<button type="button" class="nav-link aksa-nav" onclick={openAksa}>Ask Aksa</button>
-			{/if}
 		</nav>
 	</nav>
 
@@ -668,8 +669,8 @@
 	</main>
 </div>
 
-{#if Aksa && !currentPath.startsWith('/admin')}
-	<Aksa bind:this={aksa} {nav} {openSearch} blocked={sidebarOpen || searchOpen || !!$navigating} />
+{#if config.aksa?.enabled !== false && Aksa && !currentPath.startsWith('/admin')}
+	<Aksa {nav} {openSearch} {setTheme} searching={searchOpen} blocked={sidebarOpen || !!navigating.to} />
 {/if}
 {#if AgenticTools}<AgenticTools />{/if}
 <AdcashAutoTag />
@@ -678,12 +679,11 @@
 	<SearchOverlay bind:open={searchOpen} {initialQuery} />
 {/if}
 
-{#if $navigating}
+{#if navigating.to}
 	<div class="route-loading-bar" aria-hidden="true"></div>
 {/if}
 
 <style>
-	.aksa-nav { text-align: left; min-height: 44px; font: inherit; cursor: pointer; }
 	#content {
 		display: flex;
 		flex-direction: column;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { loadConfig } from '$lib/metadata';
-	import { loadSearchEngine, resultHref } from '$lib/aksa/search';
+	import { rankedSearch } from '$lib/aksa/rank';
 	import type { SiteConfig } from '$lib/types';
 
 	interface WebMcpSearchConfig {
@@ -203,19 +203,14 @@
 					}
 
 					const limit = clamp(input.limit, 1, configuredMaximum, configuredMaximum);
-					const engine = await loadSearchEngine();
-					const hits = engine.search(query, {
-						prefix: true,
-						fuzzy: 0.2,
-					});
+					const hits = await rankedSearch(query);
 					const results = hits.slice(0, limit).map((hit) => {
-						const path = resultHref(hit.section, hit.slug);
 						return {
 							title: hit.title,
 							section: hit.section,
 							category: hit.category || undefined,
-							url: new URL(path, location.origin).href,
-							score: typeof hit.score === 'number' ? Number(hit.score.toFixed(4)) : undefined,
+							url: new URL(hit.href, location.origin).href,
+							score: hit.score,
 						};
 					});
 

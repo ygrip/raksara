@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { breast, contourDown, foldedWing, headPlumage, plumage, plumageMaterial, type Feather } from './plumage';
+
 type Wing = {
 	shoulder: T.Group;
 	elbow: T.Group;
@@ -36,7 +38,9 @@ export function buildLaras(scene: T.Scene) {
 		shadow = material(0x224455, 0.28),
 		rim = material(0xffdbb1, 0.26),
 		iris = material(0xffbb35, 0.22),
-		rose = material(0xe88356, 0.4);
+		lapis = material(0x12384e, 0.31, 0.32),
+		amber = material(0xffac12, 0.2, 0.15);
+	amber.emissive.setHex(0x733100);
 	// Broad studio reflections make the edges read as glass, including on dark accents.
 	const studio = document.createElement('canvas');
 	studio.width = 512;
@@ -247,17 +251,21 @@ export function buildLaras(scene: T.Scene) {
 		]);
 		curve(parent, mat, lifted, r);
 	}
+	const vanes = plumageMaterial();
 	const root = group(scene),
 		body = group(root),
 		head = group(body, 0, 0.34, 0),
 		mask = group(head, 0, 0.42, 0);
-	oval(body, enamel, 0, -0.37, 0, 0.91, 1.08, 0.77);
+	oval(body, material(0x493027, 0.55), 0, -0.37, 0, 0.91, 1.08, 0.77);
 	oval(body, shadow, 0, -0.47, 0.19, 0.824, 0.925, 0.647);
-	bloom(body, 0, -0.65, 0.837, 1.22);
-	jewel(body, 0, -1.06, 0.72, 0.51);
+	// Keep the brass scroll raised over a curved, feathered breast.
+	breast(body, vanes);
+	bloom(body, 0, -0.65, 0.906, 1.12);
+	jewel(body, 0, -1.06, 0.782, 0.51);
 	for (const side of [-1, 1]) {
 		const flourish = group(body);
 		flourish.scale.x = side;
+		flourish.position.z = 0.071;
 		curve(
 			flourish,
 			gold,
@@ -293,46 +301,17 @@ export function buildLaras(scene: T.Scene) {
 			],
 			0.023,
 		);
-		const fan = group(body, side * 0.09, -1.056, -0.365);
-		fan.rotation.z = side * 0.29;
-		oval(fan, shadow, 0, -0.23, 0, 0.165, 0.452, 0.09);
-		for (const z of [-0.081, 0.081])
-			curve(fan, gold, [
-				[-0.117, -0.42, z],
-				[0, -0.56, z],
-				[0.117, -0.42, z],
-			]);
-		curve(
-			fan,
-			rim,
-			[
-				[0, -0.086, -0.097],
-				[0, -0.29, -0.106],
-				[0, -0.496, -0.089],
-			],
-			0.011,
-		);
 	}
-	cut(
-		body,
-		enamel,
-		[
-			[-0.14, 0],
-			[0.14, 0],
-			[0.12, -0.71],
-			[0, -0.6],
-			[-0.12, -0.71],
-		],
-		0,
-		-1.12,
-		-0.23,
-		0.06,
-	);
-	curve(body, gold, [
-		[-0.123, -1.76, -0.14],
-		[0, -1.66, -0.14],
-		[0.123, -1.76, -0.14],
-	]);
+	const tail: Feather[] = [];
+	for (let i = -2; i <= 2; i++) {
+		const depth = Math.abs(i) * 0.085;
+		tail.push({
+			base: [i * 0.086, -0.98, -0.33], bend: [i * 0.16, -1.54, -0.44 - depth],
+			tip: [i * 0.19, -1.9 + depth * 1.6, -0.74 - depth],
+			normal: [0, 0, 1], width: 0.36, color: 0x704333, tipColor: 0x172638, barred: true
+		});
+	}
+	plumage(body, vanes, tail);
 	const feet: T.Group[] = [];
 	for (const s of [-1, 1]) {
 		const foot = group(body, s * 0.36, -1.24, 0.23);
@@ -355,151 +334,85 @@ export function buildLaras(scene: T.Scene) {
 			oval(toe, horn, 0, -0.104, 0.178, 0.016, 0.035, 0.015);
 		}
 	}
-	oval(mask, enamel, 0, 0, 0, 1.108, 0.92, 0.9);
+	oval(mask, lapis, 0, 0, 0, 1.108, 0.92, 0.9);
 	oval(mask, glaze, 0, 0, 0, 1.12, 0.932, 0.915);
-	const nape = backOf(mask),
-		mantle = backOf(body);
-	const skull = [1.115, 0.925, 0.911],
-		coat = [0.915, 1.085, 0.779];
-	const crest = group(nape, 0, 0.065, 0.929);
-	bloom(crest, 0, 0, 0, 1.29);
-	hoop(crest, bronze, 0.373, 0.013, 0, 0, -0.047);
-	jewel(nape, 0, 0.551, 0.727, 0.53);
-	for (const s of [-1, 1]) {
-		const half = group(nape),
-			cape = group(mantle);
-		half.scale.x = s;
-		cape.scale.x = s;
-		surface(
-			half,
-			gold,
-			[
-				[0, 0.46],
-				[0.26, 0.54],
-				[0.6, 0.506],
-				[0.855, 0.3],
-				[0.94, 0.07],
-				[0.855, -0.113],
-				[0.666, -0.171],
-				[0.534, -0.084],
-				[0.55, 0.078],
-				[0.67, 0.139],
-				[0.76, 0.071],
-				[0.71, -0.014],
-			],
-			skull,
-			0,
-			0.021,
-		);
-		surface(
-			half,
-			rim,
-			[
-				[0.38, 0.15],
-				[0.474, 0.309],
-				[0.62, 0.331],
-				[0.745, 0.265],
-				[0.81, 0.107],
-			],
-			skull,
-			0,
-			0.012,
-		);
-		surface(
-			half,
-			gold,
-			[
-				[0.07, -0.315],
-				[0.225, -0.435],
-				[0.54, -0.45],
-				[0.831, -0.323],
-				[1, -0.146],
-			],
-			skull,
-			0,
-			0.018,
-		);
-		surface(
-			half,
-			rim,
-			[
-				[0, -0.482],
-				[0.345, -0.603],
-				[0.68, -0.587],
-				[0.864, -0.448],
-			],
-			skull,
-			0,
-			0.012,
-		);
+	const skull = [1.115, 0.925, 0.911];
+	headPlumage(mask, vanes, skull);
+	contourDown(body, vanes, [0.915, 1.085, 0.779], -0.37);
+	const crest = group(backOf(mask), 0, 0.065, 1.04);
+	bloom(crest, 0, 0, 0, 0.87);
+	hoop(crest, bronze, 0.252, 0.011, 0, 0, 0);
+	oval(body, glaze, 0, -0.37, 0, 0.901, 1.056, 0.769);
+	// A single swept tuft per side, with shorter buff inner coverts.
+	function crown(half: T.Group) {
+		const fan: Feather[] = [];
 		for (let i = 0; i < 7; i++) {
-			const x = 0.16 + i * 0.083,
-				y = 0.59 - 0.29 * x * x;
-			oval(half, gold, x, y, 0.926 * Math.sqrt(1 - (x / 1.11) ** 2 - (y / 0.925) ** 2), 0.018, 0.018, 0.018);
+			const spread = Math.abs(i - 2);
+			fan.push({
+				base: [0.44 + i * 0.034, 0.32, 0.51 + i * 0.018],
+				bend: [0.81 + i * 0.027, 0.69 - i * 0.025, 0.46 + i * 0.055],
+				tip: [1.04 + i * 0.025, 1.19 - spread * 0.107, -0.14 + i * 0.099],
+				normal: [0.3, 0.3, 1], width: 0.31 - i * 0.023,
+				color: [0x142539, 0x345369, 0x1f3948, 0x754731, 0xe4b474, 0x384457, 0x182939][i],
+				tipColor: 0x122432
+			});
 		}
-		for (let i = 0; i < 3; i++) {
-			const y = -0.27 - i * 0.25;
-			surface(
-				cape,
-				gold,
-				[
-					[0, y - 0.18],
-					[0.2, y - 0.098],
-					[0.42, y + 0.028],
-					[0.57, y + 0.134],
-					[0.685, y + 0.237],
-				],
-				coat,
-				-0.37,
-				0.018,
-			);
-			surface(
-				cape,
-				rim,
-				[
-					[0.19, y - 0.087],
-					[0.255, y + 0.052],
-					[0.389, y + 0.128],
-					[0.35, y + 0.012],
-					[0.19, y - 0.087],
-				],
-				coat,
-				-0.37,
-				0.012,
-			);
-		}
-		surface(
-			cape,
-			bronze,
-			[
-				[0, -1.27],
-				[0.26, -1.127],
-				[0.516, -0.92],
-				[0.695, -0.655],
-			],
-			coat,
-			-0.37,
-			0.023,
-		);
+		plumage(half, vanes, fan);
 	}
-	jewel(mantle, 0, -0.63, 0.78, 0.69);
-	jewel(mantle, 0, -1.015, 0.647, 0.51);
-	oval(body, glaze, 0, -0.37, 0, 0.924, 1.09, 0.787);
+	function facialRuff(half: T.Group) {
+		// Inlaid sunburst tracing the cheek, not the animated eyelid.
+		for (let i = 0; i < 11; i++) {
+			const t = 0.52 - i * 0.225;
+			const x = 0.43 + 0.398 * cos(t);
+			const y = -0.03 + 0.435 * sin(t);
+			const z = 0.98 * Math.sqrt(1 - (x / 1.137) ** 2 - (y / 0.966) ** 2);
+			let finish = bronze;
+			if (i % 2) finish = rim;
+			const barb = oval(half, finish, x, y, z, 0.114, 0.023, 0.025);
+			barb.rotation.order = 'ZYX';
+			barb.rotation.z = t;
+			barb.rotation.y = Math.atan2(x * cos(t) + y * sin(t), z);
+		}
+	}
+	function breastPlumes(side: number) {
+		const bib = group(body);
+		bib.scale.x = side;
+		const feathers: Feather[] = [];
+		// Staggered scallops leave the breast's Kawung medallion uncovered.
+		for (let row = 0; row < 3; row++) {
+			for (let i = 0; i < 4; i++) {
+				const x = 0.087 + i * 0.165 + (row % 2) * 0.044;
+				const y = 0.032 + x * 0.108 - row * 0.116;
+				const z = 0.84 * Math.sqrt(1 - (x / 0.92) ** 2);
+				const shade = [0x1b3848, 0xbd7445, 0x583729][row];
+				feathers.push({
+					base: [x, y, z - 0.01], bend: [x + 0.04, y - 0.2, z + 0.165 - row * 0.024],
+					tip: [x * 0.95, y - 0.32 + 0.044 * sin(i * 2 + row), z + 0.086 - row * 0.04],
+					normal: [x, -0.1, z], width: 0.224, color: shade, tipColor: 0x805031, soft: true
+				});
+			}
+		}
+		plumage(bib, vanes, feathers);
+	}
 	const eyes: T.Group[] = [];
+	const brows: T.Group[] = [];
 	for (const s of [-1, 1]) {
 		const half = group(mask);
 		half.scale.x = s;
-		// A continuous, softly domed heart-shaped facial disc replaces the ear tufts.
-		const eye = group(half, 0.424, -0.015, 0.897);
+		crown(half);
+		facialRuff(half);
+		breastPlumes(s);
+		const eye = group(half, 0.421, -0.041, 0.882);
+		eye.scale.x = 0.89;
 		eye.rotation.y = 0.29;
 		eyes.push(eye);
 		oval(eye, dark, 0, 0, 0, 0.35, 0.361, 0.101);
-		oval(eye, iris, 0, -0.008, 0.027, 0.333, 0.342, 0.093);
-		hoop(eye, bronze, 0.324, 0.009, 0, 0, 0.05);
-		oval(eye, ink, -0.014, 0.012, 0.058, 0.287, 0.291, 0.097);
-		oval(eye, glaze, 0, 0, 0.006, 0.34, 0.35, 0.153);
-		oval(eye, white, -s * 0.105, 0.115, 0.151, 0.064, 0.067, 0.014);
-		oval(eye, white, -s * 0.008, 0.064, 0.158, 0.023, 0.023, 0.009);
+		oval(eye, amber, 0, -0.008, 0.027, 0.304, 0.31, 0.101);
+		hoop(eye, bronze, 0.309, 0.014, 0, 0, 0.054);
+		oval(eye, ink, -0.022, 0.035, 0.074, 0.184, 0.212, 0.086);
+		oval(eye, glaze, 0, 0, 0.006, 0.339, 0.345, 0.158);
+		oval(eye, white, -s * 0.069, 0.102, 0.161, 0.036, 0.038, 0.009);
+		oval(eye, white, -s * 0.015, 0.069, 0.167, 0.013, 0.013, 0.006);
 		curve(
 			eye,
 			rim,
@@ -510,7 +423,36 @@ export function buildLaras(scene: T.Scene) {
 			],
 			0.012,
 		);
-		oval(half, rose, 0.625, -0.359, 0.742, 0.071, 0.022, 0.012).rotation.y = 0.42;
+		const brow = group(half, 0.024, -0.059, 1.055);
+		brow.rotation.y = 0.2;
+		cut(brow, ink, [[0, 0], [0.18, 0.5, 0.91, 0.54], [0.66, 0.32, 0.36, 0.201], [0.15, 0.12, 0, 0]], 0, 0, 0, 0.038, 0.014);
+		cut(brow, lapis, [[0.048, 0.074], [0.23, 0.51, 0.96, 0.633], [0.72, 0.41, 0.048, 0.074]], 0, 0, 0.042, 0.022, 0.009);
+		curve(brow, gold, [[0, 0.015, 0.066], [0.235, 0.182, 0.103], [0.59, 0.34, 0.089], [0.867, 0.514, 0.062]], 0.026);
+		curve(brow, milk, [[0.021, -0.005, 0.069], [0.23, 0.143, 0.102], [0.53, 0.276, 0.087]], 0.015);
+		const ridge: Feather[] = [];
+		for (let i = 0; i < 6; i++) {
+			const x = 0.063 + 0.099 * i;
+			ridge.push({
+				base: [x, 0.077 + 0.56 * x, 0.069],
+				bend: [x + 0.13, 0.31 + 0.42 * x, 0.118],
+				tip: [x + 0.384, 0.464 + 0.344 * x, 0.074],
+				normal: [0, 0, 1], width: 0.121,
+				color: 0x152438, tipColor: [0x59727f, 0x314659, 0xa87344][i % 3]
+			});
+		}
+		plumage(brow, vanes, ridge);
+		// Wrap the outer ridge against the temple instead of leaving it
+		// suspended in front of the eyes in three-quarter and profile views.
+		for (const piece of brow.children) {
+			if (!(piece instanceof T.Mesh)) continue;
+			const positions = piece.geometry.attributes.position;
+			for (let i = 0; i < positions.count; i++) {
+				const outer = Math.max(0, positions.getX(i) - 0.46);
+				positions.setZ(i, positions.getZ(i) - 1.56 * outer ** 2);
+			}
+			piece.geometry.computeVertexNormals();
+		}
+		brows.push(brow);
 		surface(
 			half,
 			gold,
@@ -576,7 +518,7 @@ export function buildLaras(scene: T.Scene) {
 		new T.Vector3(0, -0.185, 0.932),
 		new T.Vector3(0, -0.208, 1.015),
 		new T.Vector3(0, -0.255, 1.077),
-		new T.Vector3(0, -0.348, 1.065),
+		new T.Vector3(0, -0.568, 1.052),
 	]);
 	const billGeo = new T.TubeGeometry(billPath, 24, 1, 24, false);
 	const billPos = billGeo.attributes.position;
@@ -592,7 +534,8 @@ export function buildLaras(scene: T.Scene) {
 		);
 	}
 	billGeo.computeVertexNormals();
-	mesh(mask, billGeo, beak, 0, 0, 0);
+	mesh(mask, billGeo, lapis, 0, 0, 0);
+	curve(mask, bronze, [[0, -0.164, 1.085], [0, -0.25, 1.153], [0, -0.52, 1.066]], 0.012);
 	for (const s of [-1, 1]) oval(mask, bronze, s * 0.054, -0.166, 1.044, 0.013, 0.009, 0.016);
 	curve(
 		mask,
@@ -624,47 +567,11 @@ export function buildLaras(scene: T.Scene) {
 			index: number,
 		) {
 			const mount = group(joint, x, y, z);
-			const shape = group(mount);
-			shape.scale.set(length, width, 1);
-			const edge = [
-				[0, 0.46],
-				[0.66, 0.68, 1, 0.02],
-				[0.85, -0.63, 0.02, -0.48],
-			];
-			let lacquer: T.Material = enamel;
-			if (index % 2 === 0) lacquer = shadow;
-			cut(shape, lacquer, edge, 0, 0, 0, 0.046, 0.011);
-			curve(
-				shape,
-				gold,
-				[
-					[0.07, 0.355, 0.063],
-					[0.59, 0.314, 0.064],
-					[0.967, 0.02, 0.066],
-					[0.699, -0.238, 0.063],
-				],
-				0.009,
-			);
-			curve(
-				shape,
-				rim,
-				[
-					[0.19, -0.012, 0.06],
-					[0.568, -0.118, 0.064],
-					[0.899, 0.01, 0.06],
-				],
-				0.007,
-			);
-			curve(
-				shape,
-				gold,
-				[
-					[0.54, 0.288, 0.063],
-					[0.657, -0.06, 0.064],
-					[0.57, -0.28, 0.064],
-				],
-				0.009,
-			);
+			const color = [0xb77643, 0x965730, 0x78442f, 0xaa6741][index % 4];
+			plumage(mount, vanes, [{
+				base: [0, 0, 0], bend: [length * 0.6, width * 0.17, 0.105],
+				tip: [length, -width * 0.15, -0.024], normal: [0, 0, 1], width: width * 1.2, color, tipColor: 0x142336, barred: true
+			}]);
 			return mount;
 		}
 		for (let i = 0; i < 8; i++)
@@ -696,7 +603,7 @@ export function buildLaras(scene: T.Scene) {
 				0.012,
 			);
 		}
-		oval(shoulder, enamel, 0.175, 0, 0.114, 0.437, 0.345, 0.276);
+		oval(shoulder, material(0x815032, 0.54), 0.175, 0, 0.114, 0.42, 0.318, 0.249);
 		bloom(shoulder, 0.193, -0.016, 0.399, 0.91);
 		curve(
 			shoulder,
@@ -723,73 +630,7 @@ export function buildLaras(scene: T.Scene) {
 			0.016,
 		);
 		const folded = group(side);
-		// Layer the long flight feathers along the curved back instead of stacking them under the wrist.
-		for (let i = 0; i < 4; i++) {
-			const blade = group(folded, 0.819 - i * 0.065, -0.451 - i * 0.032, -0.264 - i * 0.104);
-			blade.rotation.order = 'YXZ';
-			blade.rotation.y = 1.1 - i * 0.24;
-			blade.rotation.z = 0.24 - i * 0.151;
-			blade.rotation.x = 0.445 + i * 0.024;
-			const length = 0.846 + 0.043 * i;
-			cut(
-				blade,
-				enamel,
-				[
-					[0, 0.12],
-					[0.13, 0.11, 0.122, -0.218],
-					[0.113, -0.55, 0.006, -length],
-					[-0.116, -0.54, -0.117, -0.173],
-					[-0.104, 0.083, 0, 0.12],
-				],
-				0,
-				0,
-				0,
-				0.058,
-				0.027,
-			);
-			curve(
-				blade,
-				gold,
-				[
-					[0.1, -0.123, 0.084],
-					[0.086, -0.39, 0.084],
-					[0.008, -length + 0.061, 0.084],
-					[-0.071, -0.434, 0.084],
-				],
-				0.011,
-			);
-			curve(
-				blade,
-				rim,
-				[
-					[0.082, -0.32, 0.087],
-					[-0.012, -0.435, 0.087],
-					[-0.089, -0.38, 0.087],
-				],
-				0.01,
-			);
-			curve(
-				blade,
-				gold,
-				[
-					[0.093, -0.132, -0.03],
-					[0.082, -0.358, -0.03],
-					[0.008, -length + 0.061, -0.03],
-					[-0.086, -0.35, -0.03],
-				],
-				0.012,
-			);
-			curve(
-				blade,
-				rim,
-				[
-					[0.078, -0.32, -0.031],
-					[0, -0.44, -0.031],
-					[-0.089, -0.38, -0.031],
-				],
-				0.011,
-			);
-		}
+		foldedWing(folded, vanes);
 		wings.push({ shoulder, elbow, wrist, primary, secondary, folded });
 	}
 	buildWing(-1);
@@ -798,8 +639,10 @@ export function buildLaras(scene: T.Scene) {
 	const book = group(body, 0, -0.94, 1.39);
 	book.rotation.x = 0.92;
 	const opening = 0.613;
+	const covers: T.Group[] = [];
 	for (const s of [-1, 1]) {
 		const half = group(book);
+		covers.push(half);
 		half.scale.x = s;
 		half.rotation.y = s * opening;
 		mesh(half, new T.BoxGeometry(0.904, 0.8, 0.055), shadow, 0.45, 0, 0.034);
@@ -1110,13 +953,21 @@ export function buildLaras(scene: T.Scene) {
 		body,
 		head,
 		eyes,
+		brows,
 		feet,
 		wings,
 		book,
+		openBook(amount: number) {
+			book.visible = amount > 0;
+			book.scale.setScalar(amount);
+			for (const half of covers) half.rotation.y = half.scale.x * (opening + (1 - amount) * 0.94);
+			leaf.visible = amount >= 0.99;
+		},
 		page,
 		companions,
 		floor,
 		reflection,
+		vanes,
 		enamel,
 		shadow,
 		glass,

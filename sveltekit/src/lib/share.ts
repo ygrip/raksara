@@ -20,9 +20,8 @@ export interface SharePayload {
 }
 
 /*
- * Share cards reproduce the site's Heritage Glass look: accent dot grid and
- * fireflies on the theme canvas, one frosted glass plate with carved ukiran
- * corners and spines, Cormorant display type over Jakarta body copy, and a
+ * Share cards use the same Pusaka scroll, Kawung etching, brass rules,
+ * Cormorant display type over Jakarta body copy, and a
  * medallion footer. Colours derive from the live `--accent` and theme.
  */
 const SIZE = 1080;
@@ -37,11 +36,8 @@ const DISPLAY = '"Raksara Cormorant", "Cormorant Garamond", Georgia, serif';
 const SANS = '"Raksara Jakarta", "Plus Jakarta Sans", system-ui, sans-serif';
 
 const ORNAMENTS = {
-	tl: '/heritage/ukiran-corner-tl.webp',
-	tr: '/heritage/ukiran-corner-tr.webp',
-	bl: '/heritage/ukiran-corner-bl.webp',
-	br: '/heritage/ukiran-corner-br.webp',
-	side: '/heritage/ukiran-side.webp',
+	scroll: '/heritage/pusaka-scroll.svg',
+	kawung: '/heritage/pusaka-kawung.svg',
 	divider: '/heritage/ukiran-divider.webp'
 } as const;
 type Ornaments = Partial<Record<keyof typeof ORNAMENTS, HTMLImageElement>>;
@@ -53,6 +49,7 @@ interface ShareTheme {
 	inkSoft: Rgb;
 	accent: Rgb;
 	accentText: Rgb;
+	brass: Rgb;
 	hi: Rgb;
 	lo: Rgb;
 	frost: string;
@@ -107,7 +104,7 @@ function drawLines(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 		while (last && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1).trimEnd();
 		lines[lines.length - 1] = `${last}…`;
 	}
-	lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lineH));
+	lines.forEach((ln, i) => ctx.fillText(ln, x, y + i * lineH, maxW));
 	return lines.length;
 }
 
@@ -185,43 +182,45 @@ function readShareTheme(): ShareTheme {
 	const dark = document.documentElement.getAttribute('data-theme') !== 'light';
 	// Resolve --accent (any colour syntax) through computed style, normalised to sRGB.
 	const probe = document.createElement('span');
-	probe.style.cssText = 'position:absolute;visibility:hidden;color:color-mix(in srgb, var(--accent) 100%, transparent)';
+	probe.style.cssText = 'position:absolute;visibility:hidden;transition:none!important;color:color-mix(in srgb, var(--accent) 100%, transparent)';
 	document.body.append(probe);
 	const accent = parseCssColor(getComputedStyle(probe).color, [183, 110, 0]);
+	function material(name: string, fallback: Rgb) {
+		probe.style.color = `color-mix(in srgb, var(${name}, ${rgba(fallback)}) 100%, transparent)`;
+		return parseCssColor(getComputedStyle(probe).color, fallback);
+	}
+	const brass = material('--hg-brass', [174, 125, 63]);
+	const paper = material('--hg-paper', [255, 247, 229]);
+	const surface = material('--hg-surface', paper);
 	probe.remove();
 	const white: Rgb = [255, 255, 255];
 	return {
 		dark,
-		bg: dark ? [17, 19, 22] : [247, 246, 242],
+		bg: mixRgb(paper, brass, 0.08),
 		ink: dark ? [244, 238, 228] : [33, 26, 18],
 		inkSoft: dark ? [203, 194, 180] : [79, 69, 55],
 		accent,
 		accentText: dark ? mixRgb(accent, white, 0.45) : mixRgb(accent, [0, 0, 0], 0.3),
-		hi: mixRgb(accent, [255, 244, 220], 0.55),
-		lo: mixRgb(accent, [18, 10, 2], dark ? 0.45 : 0.3),
-		frost: dark ? 'rgba(24,26,31,0.6)' : 'rgba(255,255,255,0.62)',
-		surface: dark ? rgba(mixRgb([30, 32, 38], accent, 0.06), 0.82) : rgba(mixRgb(white, accent, 0.04), 0.9),
-		edge: rgba(mixRgb(accent, white, 0.1), dark ? 0.4 : 0.45),
-		line: rgba(accent, 0.42),
-		lineSoft: rgba(accent, 0.22),
+		brass,
+		hi: mixRgb(brass, [255, 232, 177], 0.4),
+		lo: mixRgb(brass, [58, 32, 9], 0.4),
+		frost: rgba(paper, 0.86),
+		surface: rgba(surface, 0.95),
+		edge: rgba(brass, 0.56),
+		line: rgba(brass, 0.42),
+		lineSoft: rgba(brass, 0.22),
 		tint: rgba(accent, dark ? 0.14 : 0.1),
 		carve: dark ? 0.75 : 0.66
 	};
 }
 
-/** Accent metal: the same highlight → accent → shadow sweep the CSS ornaments use. */
+/** Keep the frame bronze even when the selected interactive accent changes. */
 function metalGradient(ctx: CanvasRenderingContext2D, theme: ShareTheme, x: number, y: number, w: number, h: number) {
 	const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
-	if (theme.dark) {
-		gradient.addColorStop(0, rgba(theme.hi));
-		gradient.addColorStop(0.38, rgba(theme.accent));
-		gradient.addColorStop(0.62, rgba(theme.lo));
-		gradient.addColorStop(1, rgba(theme.hi));
-	} else {
-		gradient.addColorStop(0, rgba(mixRgb(theme.accent, [255, 255, 255], 0.3)));
-		gradient.addColorStop(0.4, rgba(theme.accent));
-		gradient.addColorStop(1, rgba(theme.lo));
-	}
+	gradient.addColorStop(0, rgba(theme.hi));
+	gradient.addColorStop(0.38, rgba(theme.brass));
+	gradient.addColorStop(0.62, rgba(theme.lo));
+	gradient.addColorStop(1, rgba(theme.hi));
 	return gradient;
 }
 
@@ -328,9 +327,10 @@ function drawBackdrop(theme: ShareTheme, cover: HTMLImageElement | null, seedTex
 function drawGlass(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, rect: Rect, theme: ShareTheme) {
 	const { x, y, w, h, r } = rect;
 	ctx.save();
-	ctx.shadowColor = theme.dark ? 'rgba(0,0,0,0.55)' : 'rgba(70,50,25,0.22)';
-	ctx.shadowBlur = 70;
-	ctx.shadowOffsetY = 28;
+	ctx.shadowColor = rgba([89, 57, 19], 0.12);
+	if (theme.dark) ctx.shadowColor = rgba([5, 12, 10], 0.32);
+	ctx.shadowBlur = 32;
+	ctx.shadowOffsetY = 10;
 	roundRect(ctx, x, y, w, h, r);
 	ctx.fillStyle = rgba(theme.bg);
 	ctx.fill();
@@ -364,15 +364,38 @@ function drawGlass(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, r
 }
 
 function drawFrameOrnaments(ctx: CanvasRenderingContext2D, ornaments: Ornaments, theme: ShareTheme) {
-	const corner = 136;
-	const { x, y, w, h } = CARD;
-	drawCarved(ctx, ornaments.tl, theme, x, y, corner, corner, theme.carve);
-	drawCarved(ctx, ornaments.tr, theme, x + w - corner, y, corner, corner, theme.carve);
-	drawCarved(ctx, ornaments.bl, theme, x, y + h - corner, corner, corner, theme.carve);
-	drawCarved(ctx, ornaments.br, theme, x + w - corner, y + h - corner, corner, corner, theme.carve);
-	const spineH = 190;
-	drawCarved(ctx, ornaments.side, theme, x + 8, y + (h - spineH) / 2, 18, spineH, theme.carve * 0.8);
-	drawCarved(ctx, ornaments.side, theme, x + w - 26, y + (h - spineH) / 2, 18, spineH, theme.carve * 0.8);
+	const { x, y, w, h, r } = CARD;
+	ctx.save();
+	ctx.strokeStyle = rgba(theme.brass, 0.48);
+	ctx.lineWidth = 1.25;
+	for (const inset of [12, 19]) {
+		roundRect(ctx, x + inset, y + inset, w - 2 * inset, h - 2 * inset, r - inset);
+		ctx.stroke();
+	}
+	// Keep the patterned wash out of the central copy and photo area.
+	if (ornaments.kawung) {
+		const tile = document.createElement('canvas');
+		tile.width = tile.height = 68;
+		const ink = tile.getContext('2d');
+		if (ink) {
+			drawCarved(ink, ornaments.kawung, theme, 0, 0, 68, 68, 0.46);
+			const pattern = ctx.createPattern(tile, 'repeat');
+			if (pattern) {
+				ctx.fillStyle = pattern;
+				for (const edge of [x + 21, x + w - 65]) {
+					ctx.fillRect(edge, y + 110, 44, h - 220);
+				}
+			}
+		}
+	}
+	if (ornaments.scroll) {
+		ctx.globalAlpha = theme.carve;
+		ctx.drawImage(ornaments.scroll, x + 12, y + 12, 174, 72);
+		ctx.translate(x + w - 12, y + h - 12);
+		ctx.rotate(Math.PI);
+		ctx.drawImage(ornaments.scroll, 0, 0, 174, 72);
+	}
+	ctx.restore();
 }
 
 /** Hairline + tracked uppercase label, matching the hero eyebrow. */
@@ -582,12 +605,12 @@ export async function generateShareImage(payload: SharePayload): Promise<Blob | 
 		ctx.font = `600 66px ${DISPLAY}`;
 		ctx.fillStyle = rgba(theme.ink);
 		let y = avatarY + avatarR + 76;
-		ctx.fillText(payload.title, center, y);
+		y += (drawLines(ctx, payload.title, center, y, INNER_W, 68, 2) - 1) * 68;
 		if (payload.role) {
 			ctx.font = `500 24px ${SANS}`;
 			ctx.fillStyle = rgba(theme.inkSoft);
 			y += 40;
-			ctx.fillText(payload.role, center, y);
+			drawLines(ctx, payload.role, center, y, INNER_W, 32, 1);
 		}
 		ctx.textAlign = 'left';
 		y += 26;

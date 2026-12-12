@@ -141,7 +141,7 @@
 </div>
 
 <!-- Only one page is mounted; search still covers every term. -->
-<p class="taxonomy-result-count" aria-live="polite">
+<p class="taxonomy-result-count" class:with-companion={config?.aksa?.enabled !== false} aria-live="polite">
 	{#if appliedQuery.trim()}
 		{filtered.length} of {items.length} {noun} match “{appliedQuery.trim()}”.
 	{/if}
@@ -196,8 +196,9 @@
 		cursor: not-allowed;
 	}
 
+	.taxonomy-result-count.with-companion { min-height: 48px; }
 	.taxonomy-result-count {
-		margin: -6px 0 14px;
+		margin: 4px 0 14px;
 		color: var(--text-tertiary);
 		font-size: 12.5px;
 	}

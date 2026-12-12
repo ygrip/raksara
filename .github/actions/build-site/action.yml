@@ -15,7 +15,7 @@ runs:
 
     - name: Install SvelteKit dependencies
       shell: bash
-      run: npm ci
+      run: OPENUI_TELEMETRY_DISABLED=1 npm ci
       working-directory: sveltekit
 
     # image-manifest.json is in metadata/ (not in the content dir), so it survives

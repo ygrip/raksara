@@ -70,8 +70,7 @@
 		if (updateUrl && item.slug) {
 			const params = location.search;
 			goto(`/gallery/${encodeURIComponent(item.slug)}${params}`, {
-				keepFocus: true,
-				noScroll: true
+				reset: false
 			});
 		}
 	}
@@ -79,7 +78,7 @@
 	function closeLightbox(updateUrl = true) {
 		lightboxOpen = false;
 		if (updateUrl && location.pathname.startsWith('/gallery/')) {
-			goto(`/gallery${location.search}`, { keepFocus: true, noScroll: true });
+			goto(`/gallery${location.search}`, { reset: false });
 		}
 	}
 

@@ -5,7 +5,7 @@
 	 * Mirrors legacy 10-page.js initGiscus() behaviour.
 	 */
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { buildVersion } from '$lib/metadata';
 
 	interface Props {
@@ -35,7 +35,7 @@
 	const previewThemes = new Map<string, string>();
 
 	function themeUrl(name: string) {
-		return new URL(`${base}/giscus-theme/${name}.css?v=${encodeURIComponent(buildVersion)}`, window.location.origin).href;
+		return new URL(`${resolve('/giscus-theme/[theme].css', { theme: name })}?v=${encodeURIComponent(buildVersion)}`, window.location.origin).href;
 	}
 
 	function activeGiscusTheme(initial = false) {

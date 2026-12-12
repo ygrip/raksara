@@ -136,7 +136,7 @@
   }
 
   function ambientPaused() {
-    return document.visibilityState !== 'visible' || document.body.matches('.reading-mode, .aksa-open');
+    return document.visibilityState !== 'visible' || document.body.matches('.reading-mode, .aksa-flying');
   }
 
   onMount(() => {

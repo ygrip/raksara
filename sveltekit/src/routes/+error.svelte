@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
 
-  const status = $derived($page.status ?? 404);
-  const siteName = $derived((($page.data as { config?: { hero_title?: string } })?.config?.hero_title ?? 'Raksara'));
+  const status = $derived(page.status ?? 404);
+  const siteName = $derived(((page.data as { config?: { hero_title?: string } })?.config?.hero_title ?? 'Raksara'));
 
   function goBack() {
     if (history.length > 1) {

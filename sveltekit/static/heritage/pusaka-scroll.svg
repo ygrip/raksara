@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 222 92">
+<defs>
+<linearGradient id="metal" x2=".4" y2="1">
+<stop stop-color="#8a5323"/>
+<stop offset=".25" stop-color="#ffe5a6"/>
+<stop offset=".48" stop-color="#c18a49"/>
+<stop offset=".7" stop-color="#734321"/>
+<stop offset="1" stop-color="#e8bd75"/>
+</linearGradient>
+<g id="leaf">
+<path d="M0 0Q5-17 24-13Q19-12 18-9Q28-11 36-6Q23-6 18-2Q21-2 24-1Q8 5 0 0" fill="url(#metal)"/>
+<path d="M2 0Q13-9 28-7" fill="none" stroke="#4e2e16" stroke-width="1"/>
+</g>
+<g id="vine">
+<path d="M7 85C4 25 30 1 89 9S161 22 218 3M15 49C29 9 83 18 75 42C69 60 43 48 53 36Q58 31 63 38M84 8Q107 10 108 30C111 48 91 45 94 34Q95 28 100 32M125 15Q159 43 180 18" stroke="url(#metal)" stroke-width="3" fill="none"/>
+<use href="#leaf" transform="translate(24 31) rotate(-26) scale(.92)"/>
+<use href="#leaf" transform="translate(16 48) rotate(26) scale(.95)"/>
+<use href="#leaf" transform="translate(10 65) rotate(65) scale(.74)"/>
+<use href="#leaf" transform="translate(35 22) rotate(14) scale(.84)"/>
+<use href="#leaf" transform="translate(70 17) rotate(37) scale(.84)"/>
+<use href="#leaf" transform="translate(98 12) rotate(46) scale(.67)"/>
+<use href="#leaf" transform="translate(117 15) rotate(3) scale(.86)"/>
+<use href="#leaf" transform="translate(157 15) rotate(-4) scale(.6)"/>
+<use href="#leaf" transform="translate(135 24) rotate(40) scale(.6)"/>
+<path d="M10 40Q3 3 41 9Q17 15 10 40" fill="url(#metal)"/>
+<g fill="url(#metal)">
+<circle cx="41" cy="41" r="4"/>
+<circle cx="35" cy="34" r="3"/>
+<circle cx="34" cy="43" r="2.8"/>
+<circle cx="118" cy="32" r="3.4"/>
+<circle cx="123" cy="28" r="2.5"/>
+<circle cx="117" cy="25" r="2.7"/>
+</g>
+</g>
+</defs>
+<use href="#vine"/>
+</svg>

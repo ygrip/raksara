@@ -1,12 +1,16 @@
 import * as T from 'three';
 import { buildLaras } from './laras';
+import { chipDuration, type ChipLift } from './chips';
 export interface Pose {
+	lift?: ChipLift;
+	heading?: () => number;
+	engaged?: boolean;
 	mood: string;
 	form: string;
 	angle: number;
 	still: boolean;
 }
-export function mountOwl(canvas: HTMLCanvasElement) {
+export function mountOwl(canvas: HTMLCanvasElement, firstFrame?: () => void) {
 	const renderer = new T.WebGLRenderer({
 		canvas,
 		alpha: true,
@@ -24,13 +28,15 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		body,
 		head,
 		eyes,
+		brows,
 		feet,
 		wings,
-		book,
+		openBook,
 		page,
 		companions,
 		floor,
 		reflection,
+		vanes,
 		enamel,
 		shadow,
 		glass,
@@ -44,6 +50,7 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		previous = '',
 		elapsed = 0,
 		extension = 0,
+		bookAmount = 0,
 		turn = 0,
 		tilt = 0,
 		nod = 0,
@@ -119,29 +126,57 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 	function wake() {
 		if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(draw);
 	}
+	let flutterRate = 12;
+	let outgoing = 'Full';
+	let changedAt = -Infinity;
+	function render() {
+		renderer.render(scene, camera);
+		if (!firstFrame || renderer.getContext().isContextLost()) return;
+		firstFrame();
+		firstFrame = undefined;
+	}
 	function draw(now: number) {
 		frame = 0;
 		const { form, mood, angle, still } = pose;
 		const frozen = still || motion.matches;
 		if (frozen) elapsed = 0;
-		if (!frozen && now - last < 33) {
+		// Keep the conversation alive beyond the short pose-transition budget.
+		// A settled listening pose needs fewer frames than an active gesture.
+		let frameInterval = 33;
+		if (pose.engaged && now > until) frameInterval = 65;
+		if (!frozen && now - last < frameInterval) {
 			wake();
 			return;
 		}
-		root.visible = !companions[form];
-		for (const [key, obj] of Object.entries(companions)) obj.visible = key === form;
+		let progress = Math.max(0, Math.min(1, (now - changedAt) / 720));
+		if (frozen) progress = 1;
+		const blend = progress * progress * (3 - 2 * progress);
+		let owlSize = 1;
+		if (companions[form]) {
+			owlSize = 0;
+			if (!companions[outgoing]) owlSize = 1 - blend;
+		} else if (companions[outgoing]) owlSize = blend;
+		root.visible = owlSize > 0.001;
+		for (const [key, obj] of Object.entries(companions)) {
+			let amount = 0;
+			if (key === form) amount = blend;
+			else if (key === outgoing) amount = 1 - blend;
+			obj.visible = amount > 0.001;
+			if (!obj.visible) continue;
+			const size = Math.min(1.38, (width / height) * 1.39) * Math.sqrt(amount);
+			obj.rotation.y = (angle * pi) / 180 + (1 - amount) * pi;
+			obj.scale.set(size, size * (1 + 0.24 * sin(amount * pi)), size);
+		}
+		if (progress < 1) wake();
 		let dt = Math.min(0.15, (now - last) / 1000);
 		last = now;
 		if (frozen) dt = 0;
-		if (companions[form]) {
-			const obj = companions[form];
-			obj.rotation.y = (angle * pi) / 180;
-			obj.scale.setScalar(Math.min(1.38, (width / height) * 1.39));
+		if (!root.visible) {
 			floor.visible = false;
-			renderer.render(scene, camera);
+			render();
 			return;
 		}
-		floor.visible = true;
+		floor.visible = false;
 		if (previous !== mood) {
 			elapsed = 0;
 			previous = mood;
@@ -150,7 +185,7 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		elapsed += dt;
 		let ease = 1 - Math.exp(-6 * dt);
 		if (frozen) ease = 1;
-		const flying = mood === 'Traveling' && elapsed < 3.15,
+		const flying = mood === 'Traveling',
 			reading = mood === 'Reading',
 			thinking = mood === 'Thinking';
 		let target = 0,
@@ -161,8 +196,36 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 			phase = 0;
 		if (flying || mood === 'Spread') target = 1;
 		if (['Awake', 'Excited', 'Playful', 'Helpful'].includes(mood)) target = 0.72;
-		if (flying) phase = elapsed * 12.4;
+		if (flying) {
+			phase = elapsed * 12.4;
+			if (pose.heading) yaw = pose.heading() * 1.04;
+		}
+		if (mood === 'Jumping') {
+			pitch = 0.15;
+			roll = -0.09 * sin(yaw);
+		}
 		if (mood === 'Excited') phase = elapsed * 8.8;
+		if (pose.lift && !frozen) {
+			// Read the chip's animation clock so throttled frames cannot drift
+			// away from pickup, touchdown or the return trip.
+			const progress = Number(pose.lift.motion.currentTime) / chipDuration;
+			const beat = (progress % 0.5) * 2;
+			let direction = pose.lift.direction;
+			if (progress >= 0.5) direction *= -1;
+			const effort = T.MathUtils.smoothstep(beat, 0, 0.12) * (1 - T.MathUtils.smoothstep(beat, 0.66, 0.92));
+			target = 0.65 * effort;
+			phase = 6 * pi * beat + 0.38 * sin(2 * pi * beat);
+			yaw = direction * 0.48;
+			roll = -direction * 0.105 * effort;
+			pitch = 0.24 - 0.13 * effort;
+		}
+		if (mood === 'Carried' && !frozen) {
+			const burst = 0.5 + 0.5 * cos(elapsed * 5.2);
+			target = 0.32 + burst * 0.51;
+			phase = elapsed * flutterRate + sin(elapsed * 7);
+			roll = -0.36 + 0.16 * sin(elapsed * 4);
+			pitch = -0.12;
+		}
 		if (frozen) phase = 1.14;
 		if (thinking) {
 			roll = 0.19;
@@ -171,9 +234,30 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		}
 		if (mood === 'Confused') roll = -0.41;
 		if (mood === 'Curious') roll = 0.32;
-		if (mood === 'Listening') {
-			roll = -0.23;
-			yaw -= 0.5;
+		if (mood === 'Listening') roll = -0.23;
+		if (pose.engaged && !frozen) {
+			const side = Math.sign(angle);
+			if (reading) {
+				// Follow a line of text, then glance up before turning the page.
+				const line = elapsed % 3.8;
+				const glance = T.MathUtils.smoothstep(line, 1.8, 2.2) - T.MathUtils.smoothstep(line, 2.8, 3.4);
+				pitch = 0.27 - 0.39 * glance;
+				yaw = 0.17 * sin(line * 3.3) + side * 0.24 * glance;
+				roll = -0.08 * cos(line * 3.3);
+			}
+			if (mood === 'Listening' || mood === 'Helpful') {
+				// Look between the visitor and the response, leading with the head.
+				const attention = T.MathUtils.smoothstep(sin(elapsed * 1.55 - 0.6), -0.55, 0.68);
+				yaw *= 0.14 + attention;
+				roll = side * (0.19 * cos(elapsed * 1.8) + 0.055 * sin(elapsed * 3.7));
+				pitch = -0.13 * attention + 0.065 * sin(elapsed * 2.8);
+				if (mood === 'Helpful') {
+					// Present the answer with one soft beat, then tuck the wings.
+					target = 0.64 * (1 - T.MathUtils.smoothstep(elapsed, 0.34, 1.05));
+					phase = elapsed * 5.4;
+					pitch += 0.22 * sin(Math.min(pi, elapsed * 4.5));
+				}
+			}
 		}
 		if (mood === 'Sleeping') {
 			pitch = 0.29;
@@ -184,6 +268,7 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 			pitch = 0.17;
 		}
 		if (mood === 'Proud') pitch = -0.23;
+		if (mood === 'Pecking') pitch = 0.95;
 		if (mood === 'Embarrassed') {
 			pitch = 0.33;
 			roll = 0.16;
@@ -191,8 +276,14 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		if (reading) pitch = 0.29 + 0.042 * sin(elapsed * 2.1);
 		if (mood === 'Playful') roll = -0.22;
 		if (!frozen && clock % 4.6 > 4.39) eye *= Math.max(0.055, Math.abs((clock % 4.6) - 4.49) * 10);
-		extension += (target - extension) * ease;
-		turn += (yaw - turn) * ease;
+		let wingEase = ease;
+		if (pose.lift) wingEase = 1 - Math.exp(-18 * dt);
+		extension += (target - extension) * wingEase;
+		let turnEase = ease;
+		if (!frozen && (flying || mood === 'Jumping' || pose.lift || mood === 'Proud')) {
+			turnEase = 1 - Math.exp(-17 * dt);
+		}
+		turn += (yaw - turn) * turnEase;
 		tilt += (roll - tilt) * ease;
 		nod += (pitch - nod) * ease;
 		let travel = 0;
@@ -206,22 +297,18 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 			((width / height) * 2.7) / (1.16 + extension * 2.44),
 			2.46 / (1.98 + extension * 1.27),
 		);
-		if (flying) viewScale *= 0.77;
+		// The wider chip stage accommodates the wings without lifting the feet off the chip.
+		if (pose.lift) viewScale = 2.46 / 1.98;
+		if (flying) viewScale *= 0.94;
 		zoom += (viewScale - zoom) * ease;
 		if (zoom > viewScale) zoom = viewScale;
-		const path = sin(elapsed * 1.25),
-			direction = cos(elapsed * 1.25);
-		let pathX = flight * path * Math.max(0, camera.right - zoom * (3.15 - 1.05 * Math.abs(direction))),
-			pathY = flight * (0.28 * sin(2.5 * elapsed) + 0.09 * sin(phase - 1.1));
-		if (frozen) {
-			pathX = 0;
-			pathY = 0;
-		}
-		root.position.set(pathX, pathY, 0);
-		root.scale.setScalar(zoom);
-		root.rotation.y = turn * (1 - flight) + flight * (direction * 0.92 + turn * 0.35);
-		root.rotation.z = -0.15 * flight * path;
+		// Viewport travel belongs to the DOM; only wing beats move the rig locally.
+		root.position.set(0, flight * 0.09 * sin(phase - 1.1), 0);
+		root.scale.setScalar(zoom * Math.sqrt(owlSize));
+		root.rotation.y = turn;
+		root.rotation.z = -0.12 * flight * sin(turn);
 		body.rotation.x = flight * 0.99;
+		if (mood === 'Pecking') body.rotation.x = 0.42;
 		head.rotation.set(nod - 0.86 * flight, (yaw - turn) * 0.19 + 0.1 * sin(turn) * (1 - flight), tilt);
 		if (!frozen) body.position.y = 0.014 * sin(clock * 2.4);
 		if (thinking) {
@@ -231,15 +318,39 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		eyes.forEach((obj, i) => {
 			let h = eye;
 			if (mood === 'Playful' && i === 1) h = 0.06;
-			if (mood === 'Confused' && i === 0) h = 0.66;
-			if (mood === 'Surprised') h = 1.08;
-			obj.scale.y = h;
+			if ((mood === 'Confused' || mood === 'Carried') && i === 0) h = 0.66;
+			if (mood === 'Surprised' || (mood === 'Carried' && i === 1)) h = 1.08;
+			obj.scale.y = 0.86 * h;
+			let lift = 0;
+			if (['Curious', 'Listening', 'Excited', 'Surprised'].includes(mood)) lift = 0.095;
+			if ((mood === 'Carried' || mood === 'Confused') && i === 1) lift = 0.14;
+			if (mood === 'Playful' && !i) lift = 0.12;
+			brows[i].position.y += (lift - 0.059 - brows[i].position.y) * ease;
 		});
-		for (const foot of feet) foot.rotation.x = flight * 1.15;
+		// Counter breathing motion and pivot pecks about the toe pads.
+		for (const foot of feet) {
+			foot.rotation.x = flight * 1.15;
+			foot.position.y = -1.24 - body.position.y * (1 - flight);
+			foot.position.z = 0.23;
+			if (mood === 'Pecking') {
+				const pitch = body.rotation.x;
+				foot.rotation.x = -pitch;
+				foot.position.y = (-1.24 - body.position.y) * cos(pitch) + 0.23 * sin(pitch);
+				foot.position.z = 0.23 * cos(pitch) + (1.24 + body.position.y) * sin(pitch);
+			}
+		}
 		poseWings(extension, phase, flight, reading);
-		book.visible = reading;
+		if (reading) bookAmount = Math.min(1, bookAmount + dt * 3.6);
+		else bookAmount = Math.max(0, bookAmount - dt * 6);
+		if (frozen) {
+			bookAmount = 0;
+			if (reading) bookAmount = 1;
+		}
+		openBook(bookAmount * bookAmount * (3 - 2 * bookAmount));
 		if (reading) {
-			let u = Math.min(1, Math.max(0, (elapsed - 1.22) / 1.35));
+			let pageTime = elapsed;
+			if (pose.engaged) pageTime %= 3.8;
+			let u = Math.min(1, Math.max(0, (pageTime - 1.22) / 1.35));
 			if (frozen) u = 0.52;
 			page(u * u * (3 - 2 * u));
 		}
@@ -247,8 +358,8 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 		floor.position.y = root.position.y - 1.94 * zoom;
 		floor.scale.x = zoom * 0.9;
 		floor.material.opacity = 0.18 * (1 - flight);
-		renderer.render(scene, camera);
-		if (!frozen && (now < until || flight > 0.008 || (reading && elapsed < 2.6))) wake();
+		render();
+		if (!frozen && (pose.engaged || now < until || mood === 'Carried' || flight > 0.008 || (reading && elapsed < 2.6))) wake();
 	}
 	const observer = new ResizeObserver(resize);
 	observer.observe(canvas);
@@ -260,8 +371,15 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 	return {
 		update(next: Pose) {
 			if (next.mood !== pose.mood || next.form !== pose.form) elapsed = 0;
+			if (next.mood === 'Carried' && pose.mood !== next.mood) flutterRate = 10 + Math.random() * 7;
+			if (next.form !== pose.form) {
+				outgoing = pose.form;
+				changedAt = performance.now();
+			}
 			pose = next;
-			until = performance.now() + 4600;
+			let duration = 4600;
+			if (next.mood === 'Idle') duration = 1650;
+			until = performance.now() + duration;
 			wake();
 		},
 		destroy() {
@@ -281,6 +399,7 @@ export function mountOwl(canvas: HTMLCanvasElement) {
 			});
 			for (const geometry of geometries) geometry.dispose();
 			for (const material of materials) material.dispose();
+			vanes.map?.dispose();
 			reflection.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import type { PageData } from './$types';
 	import { taxonomyHref } from '$lib/taxonomy.js';
 	import TaxonomyShell from '$lib/components/TaxonomyShell.svelte';
@@ -12,10 +12,10 @@
 	onMount(() => { mounted = true; });
 	$effect(() => {
 		if (!mounted || data.archive) return;
-		const target = new URL(taxonomyHref('tag', data.tag, data.config), $page.url.origin);
-		const requestedPage = $page.url.searchParams.get('page');
+		const target = new URL(taxonomyHref('tag', data.tag, data.config), page.url.origin);
+		const requestedPage = page.url.searchParams.get('page');
 		if (requestedPage) target.searchParams.set('page', requestedPage);
-		target.hash = $page.url.hash;
+		target.hash = page.url.hash;
 		let active = true;
 		void goto(`${target.pathname}${target.search}${target.hash}`, { replaceState: true }).catch(error => {
 			if (active) redirectError = error instanceof Error ? error.message : 'Unable to open this archive.';

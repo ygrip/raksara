@@ -80,7 +80,6 @@ export function sidebarDialog(node: HTMLElement, open: boolean) {
 		else timer = setTimeout(() => {
 			dialog?.destroy();
 			dialog = undefined;
-			node.dispatchEvent(new Event('sidebar-released'));
 		}, popupDuration(true));
 	}
 	const resize = () => update(open);

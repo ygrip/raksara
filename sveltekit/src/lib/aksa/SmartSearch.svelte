@@ -1,0 +1,154 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { semantic, startSemantic, removeSemantic, restoreSemantic } from './semantic.svelte';
+	let { owl, position, hidden }: {
+		owl: HTMLButtonElement; position?: { x: number; y: number }; hidden: boolean;
+	} = $props();
+	let panel: HTMLDialogElement;
+	let badge = $state<HTMLButtonElement>();
+	let opened = $state(false);
+
+	onMount(() => { void restoreSemantic(); });
+
+	export function show() {
+		semantic.notice = '';
+		opened = true;
+		panel.showModal();
+	}
+	function close() {
+		panel.close();
+	}
+	function enable() {
+		startSemantic();
+		close();
+	}
+	$effect(() => {
+		if (!semantic.notice) return;
+		const dismiss = () => { semantic.notice = ''; };
+		const timer = setTimeout(dismiss, 5000);
+		owl.addEventListener('pointerdown', dismiss);
+		owl.addEventListener('keydown', dismiss);
+		owl.addEventListener('click', dismiss);
+		return () => {
+			clearTimeout(timer);
+			owl.removeEventListener('pointerdown', dismiss);
+			owl.removeEventListener('keydown', dismiss);
+			owl.removeEventListener('click', dismiss);
+		};
+	});
+	$effect(() => {
+		const node = badge;
+		if (!node) return;
+		// Re-anchor after keyboard movement, perching and viewport changes.
+		void position;
+		function align() {
+			if (!node) return;
+			const rect = owl.getBoundingClientRect();
+			const left = rect.left + (rect.width - node.offsetWidth) / 2;
+			node.style.left = `${Math.max(6, Math.min(innerWidth - node.offsetWidth - 6, left))}px`;
+			let top = rect.top - node.offsetHeight + 6;
+			if (top < 4) top = rect.bottom - 6;
+			node.style.top = `${top}px`;
+		}
+		const observer = new ResizeObserver(align);
+		observer.observe(owl);
+		observer.observe(node);
+		window.addEventListener('resize', align);
+		align();
+		return () => { observer.disconnect(); window.removeEventListener('resize', align); };
+	});
+</script>
+
+<dialog bind:this={panel} aria-labelledby="smart-heading" onclose={() => { opened = false; owl.focus({ preventScroll: true }); }}>
+	<div class="heading">
+		<h2 id="smart-heading">Smarter search</h2>
+		<button onclick={close} aria-label="Close smarter search">
+			<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+		</button>
+	</div>
+	{#if semantic.loading}
+		<p>I’m preparing multilingual search on this device.</p>
+		<div class="meter"><span>{semantic.status}</span><strong>≈ {semantic.progress}%</strong></div>
+		<progress aria-label="Search setup" value={semantic.progress} max="100"></progress>
+		<p>Keep this tab open. You can check progress above Aksa.</p>
+		<button class="primary" onclick={close}>Continue in background</button>
+	{:else if semantic.installed}
+		<p>MiniLM is saved on this device. Switching off keeps the model for later.</p>
+	{:else}
+		<p>Find related ideas across languages, even when the words don’t match.</p>
+		<div class="details">
+			<strong>About 163 MB on first use</strong>
+			<p>MiniLM downloads from Hugging Face and the runtime from this site. Searches stay on your device.</p>
+			<p>Keep this tab open. Tap the bar above Aksa to check progress or cancel.</p>
+		</div>
+		<button class="primary" disabled={semantic.removing} onclick={enable}>Enable smarter search</button>
+	{/if}
+	<div role="status">{#if !semantic.loading}{semantic.status}{/if}</div>
+	<button class="remove" disabled={semantic.removing} onclick={() => { void removeSemantic(); }}>
+		{#if semantic.loading}Cancel and delete{:else}Delete search model{/if}
+	</button>
+</dialog>
+{#if !hidden && !opened && (semantic.loading || semantic.notice)}
+	<button class="badge" class:downloading={semantic.loading} bind:this={badge} onclick={show} aria-haspopup="dialog">
+		{#if semantic.loading}
+			<span class="gem" aria-hidden="true"></span>
+			<progress aria-label="Smarter search setup" max="100" value={semantic.progress}></progress>
+			<span class="percent">{semantic.progress}%</span>
+		{:else}
+			<span role="status">{semantic.notice}</span>
+		{/if}
+	</button>
+{/if}
+
+<style>
+	dialog,.badge {
+		--fill:linear-gradient(100deg,var(--accent),color-mix(in oklab,var(--hg-accent-text) 76%,var(--hg-brass)));
+		background:linear-gradient(125deg,var(--accent-subtle),transparent 68%),var(--hg-paper);
+		color:var(--text-primary);border:1px solid var(--hg-rule);
+		box-shadow:var(--card-shadow),inset 0 0 0 3px var(--hg-paper),inset 0 0 0 4px var(--hg-rule);
+		font:inherit;border-radius:22px
+	}
+	dialog {
+		position:fixed;margin:auto;padding:clamp(18px,5vw,28px);
+		width:min(412px,calc(100vw - 24px));max-height:90dvh;overflow:auto;
+		font-size:15px;line-height:1.55
+	}
+	dialog::backdrop{background:var(--hg-scrim);backdrop-filter:blur(8px)}
+	.heading,.meter,.badge{display:flex;align-items:center;justify-content:space-between;gap:8px}
+	.heading{padding-bottom:16px;position:relative}
+	.heading::before,.heading::after{content:'';position:absolute;left:50%;pointer-events:none}
+	.heading::before{
+		bottom:4px;width:100%;transform:translateX(-50%);height:1px;
+		background:linear-gradient(90deg,transparent,var(--hg-rule) 20%,var(--hg-rule) calc(50% - 10px),transparent calc(50% - 10px) calc(50% + 10px),var(--hg-rule) calc(50% + 10px),var(--hg-rule) 80%,transparent)
+	}
+	.heading::after{bottom:1px;width:7px;height:7px;transform:translateX(-50%) rotate(45deg);border:1px solid var(--hg-brass);box-sizing:border-box}
+	h2{font:500 clamp(21px,5vw,26px)/1.2 Georgia,serif;margin:0}
+	p,[role=status]:not(:empty){margin:14px 0}
+	.details{background:color-mix(in oklab,var(--hg-brass) 6%,transparent);border:1px solid var(--hg-rule);border-radius:12px;padding:14px;margin:16px 0;font-size:14px}
+	.details p{margin:7px 0 0}
+	strong{color:var(--hg-accent-text)}
+	button{cursor:pointer;color:inherit;background:none;border:0;min-height:44px;min-width:44px;font:inherit;border-radius:12px}
+	button:focus-visible{outline:2px solid var(--hg-accent-text);outline-offset:2px}
+	.heading button{display:grid;place-items:center;color:var(--hg-brass);margin-right:-8px}
+	.primary,.remove{width:100%}
+	.primary,button:hover{background-color:color-mix(in oklab,var(--accent) 13%,var(--hg-paper));color:var(--hg-accent-text)}
+	.primary{font-weight:650;border:1px solid var(--accent-border)}
+	.remove{font-size:14px;margin-top:4px}
+	progress {
+		appearance:none;display:block;width:100%;height:8px;border:none;border-radius:8px;
+		background:color-mix(in oklab,var(--text-primary) 15%,transparent);overflow:hidden;margin:8px 0
+	}
+	progress::-webkit-progress-bar{background:transparent}
+	progress::-webkit-progress-value{background:var(--fill);border-radius:8px;transition:width .25s ease-out}
+	progress::-moz-progress-bar{background:var(--fill);border-radius:8px}
+	.badge{position:fixed;z-index:91;font-size:13px;padding:8px 14px;max-width:min(210px,90vw);border-radius:16px 16px 16px 6px}
+	.badge.downloading{border-radius:15px;padding:0 13px;gap:7px}
+	.badge progress{width:55px;margin:0;height:6px}
+	.gem{width:6px;height:6px;transform:rotate(45deg);background:var(--hg-brass)}
+	.percent{font-variant-numeric:tabular-nums;color:var(--hg-accent-text);font-size:12px;font-weight:650}
+	@media(prefers-reduced-motion:no-preference){
+		dialog[open],.badge{animation:arrive 180ms ease-out}
+		@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+	}
+	@media(prefers-reduced-motion:reduce){progress::-webkit-progress-value{transition:none}}
+</style>
