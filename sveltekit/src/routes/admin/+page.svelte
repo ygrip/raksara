@@ -22,7 +22,7 @@
 		type NavRef
 	} from '$lib/admin/content-form';
 	import { getComponentsForType } from '$lib/admin/custom-components';
-	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
+	const PUBLIC_TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

@@ -81,6 +81,11 @@ export function scriptJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+// Keep the inline script out of Vite's Svelte dependency scan.
+export function themeBootstrap(config: Partial<SiteConfig>): string {
+  return `<script>${earlyThemeScript(config)}</script>`;
+}
+
 export function earlyThemeScript(config: Partial<SiteConfig>): string {
   const tokens = { dark: themeTokens(config, 'dark'), light: themeTokens(config, 'light') };
   return `(function(){var theme='dark';try{theme=localStorage.getItem('raksara-theme')==='light'?'light':'dark';}catch(e){/* Storage unavailable; dark default still works. */}var root=document.documentElement;root.dataset.theme=theme;root.style.colorScheme=theme;var tokens=${scriptJson(tokens)};Object.keys(tokens[theme]).forEach(function(key){root.style.setProperty(key,tokens[theme][key]);});})();`;

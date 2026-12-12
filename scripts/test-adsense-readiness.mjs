@@ -78,5 +78,5 @@ for (const path of ['/', '/blog/', '/portfolio/', '/tag/java/', '/category/?name
 const shell = readFileSync(new URL('../sveltekit/src/routes/+layout.svelte', import.meta.url), 'utf8');
 assert.match(shell, /<meta name="google-adsense-account" content=\{adsenseSettings.clientId\}/, 'Account metadata stays SSR');
 assert.match(shell, /client=\$\{settings.clientId\}/, 'Provider script uses normalized client ID');
-assert.match(shell, /isAdsensePathEligible\(\$page\.url\.pathname, settings\)/, 'No engine-owned ad route list');
+assert.match(shell, /isAdsensePathEligible\(page\.url\.pathname, settings\)/, 'No engine-owned ad route list');
 console.log('Optional AdSense configuration, legacy compatibility and per-site paths verified.');

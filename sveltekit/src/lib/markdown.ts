@@ -1413,7 +1413,7 @@ async function renderMermaid(container: HTMLElement): Promise<void> {
     // @ts-expect-error mermaid global
     let mermaid = window['mermaid'] as { initialize: (cfg: object) => void; run: (opts: object) => Promise<void> | void } | undefined;
     if (!mermaid) {
-      await loadScriptOnce('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js');
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js');
       // @ts-expect-error mermaid global
       mermaid = window['mermaid'] as typeof mermaid;
     }

@@ -66,6 +66,8 @@ The legacy `web/` frontend has been removed. `sveltekit/build/` is the deploy ar
 
 ## Local Development
 
+Use Node.js 24 (as in CI) for the SvelteKit 3 and Vite 8 toolchain.
+
 ```bash
 npm install
 cd sveltekit && npm install && cd ..
@@ -107,6 +109,25 @@ The metadata build writes to:
 Raksara is deployed to GitHub Pages, so indexable pages must exist as static HTML, not only as client-side routes. The metadata build writes an explicit static-route manifest to `sveltekit/static/metadata/prerender-routes.json`; sitemap URLs are the indexable subset of those routes. Prerendered does not necessarily mean indexable: the manifest also includes shared taxonomy shells and other intentional static utility pages.
 
 During `npm run build:sveltekit`, SvelteKit reads that manifest with link crawling disabled. Every sitemap URL must have matching HTML in `sveltekit/build`.
+
+### Aksa companion
+
+Set this in the **content repository's** `raksara.yml` and rebuild the site:
+
+```yaml
+aksa:
+  enabled: false
+```
+
+Use `true` or omit the section to enable Aksa. Disabling skips the companion and its 3D renderer, not the site's keyword search. When enabled, visitors can choose **… → Smarter search** to load multilingual title and category matching locally (~163 MB on first use), or separately opt into English article summaries. Neither model downloads automatically. After approval, setup runs in the background while the tab stays open. Select the progress bar above Aksa to inspect or cancel. Both models reuse pinned files and one shared WASM binary. Downloads are serialized across tabs and require an estimated 128 MB of spare browser quota after installation. Clearing site data or browser eviction can remove files. Delete both models to remove the shared runtime.
+
+Once installed, the Smarter search switch remembers the visitor's preference. Turning it off stops the worker, not the cache. Use the gear to inspect or delete the model. Missing files require approval before downloading again.
+
+Aksa uses published excerpts and HTTPS references for its interactive OpenUI answers, not a remote chatbot. Ask “show filters”, “filter by Java”, “sort by oldest”, or “clear filter” on a listing. Try “enter reading mode” and “exit reading mode” on blog posts, or “switch to light mode” and “switch to dark mode” anywhere. Commands use supported site controls; text from a page never triggers an action.
+
+Where supported, the microphone offers opt-in browser dictation. Review the transcript and send it manually. The speaker reads a response on request; Quiet mode disables playback. Browser speech services may process audio or text remotely, independently of the local search models.
+
+Standard search returns MiniSearch fuzzy matches while a local SQLite FTS5 worker ranks title, tags, category and body prefixes with BM25. Smart mode adds multilingual semantic matches to the same list. Weighted reciprocal rank fusion deduplicates destinations and boosts title phrases. Scores out of 100 indicate relative relevance, not confidence. If WASM is unavailable, keyword search still works.
 
 ### Hybrid tag and category archives
 

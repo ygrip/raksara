@@ -83,6 +83,20 @@
    * go through the photo pipeline (backdrop removal + contrast stretch). */
   type Analysis = { backdrop: number; crop: Crop; transparent: boolean };
 
+  // Give the SVG decoder a concrete viewport. Correcting just the grid ratio
+  // cannot undo letterboxing baked into a browser's default 300×150 raster.
+  async function sizedArtwork(url: URL, signal: AbortSignal) {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`SVG artwork: HTTP ${response.status}`);
+    const root = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
+    if (!(root instanceof SVGSVGElement) || root.hasAttribute('width') || root.hasAttribute('height')) return;
+    const { width, height } = root.viewBox.baseVal;
+    if (width <= 0 || height <= 0) return;
+    root.setAttribute('width', String(width));
+    root.setAttribute('height', String(height));
+    return new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml' });
+  }
+
   function hasTransparency(image: HTMLImageElement): boolean {
     const probe = document.createElement('canvas');
     probe.width = probe.height = 32;
@@ -354,7 +368,9 @@
 
     // Bound the number of cells the portrait analyses and repaints on every frame.
     // A slightly wider grid retains the silhouette while reducing O(cols * rows) work.
-    const spacing = bounds.width < 640 ? 8 : 7.5;
+    // Keep fine strokes legible even in the narrowest hero slot.
+    let spacing = 7.5;
+    if (bounds.width < 640) spacing = 6;
     const cols = Math.ceil(bounds.width / spacing) + 1;
     const rows = Math.ceil(bounds.height / spacing) + 1;
     const originX = (bounds.width - (cols - 1) * spacing) / 2;
@@ -408,8 +424,8 @@
           portrait = maps?.tone ?? null;
           portraitInk = maps?.ink ?? null;
         }
-        // Feather the rectangular subject once per layout, if sampling succeeded.
-        for (let row = 0; portrait && row < pRows; row++) {
+        // Only photos need a soft rectangular edge. Logos already have an alpha mask.
+        for (let row = 0; !analysis.transparent && portrait && row < pRows; row++) {
           const v = row / (pRows - 1);
           const fadeY = smoothstep(0, 0.08, v) * smoothstep(0, 0.08, 1 - v);
           for (let col = 0; col < pCols; col++) {
@@ -446,14 +462,12 @@
         if (portrait && pc >= 0 && pc < pCols && pr >= 0 && pr < pRows) {
           const u = (dx - px) / pw;
           const v = (dy - py) / ph;
-          // Always dissolve the sampled image through a focal envelope. The morph
-          // path used to bypass this for `fullImage`, exposing the rectangular image
-          // bounds during transitions. Keep the centre dense, then feather naturally
-          // into the ambient field on every side.
+          // The portrait vignette would erase the tips of a transparent emblem.
           const radial = Math.hypot((u - 0.5) / 0.52, (v - 0.45) / 0.62);
           const feather = 1 - smoothstep(0.62, 1.08, radial);
           const bottom = 1 - smoothstep(0.84, 1.03, v);
-          const envelope = feather * bottom;
+          let envelope = 1;
+          if (!analysis?.transparent) envelope = feather * bottom;
           t = portrait[pr * pCols + pc] * envelope;
           if (t < 0.05) t = 0;
           if (invertible && portraitInk) {
@@ -491,6 +505,7 @@
     let disposed = false;
     const loaded: Array<{ image: HTMLImageElement; analysis: Analysis }> = [];
     const pendingImages: HTMLImageElement[] = [];
+    const metadata = new AbortController();
     const loadTimers: Array<ReturnType<typeof setTimeout>> = [];
     let field: Field | null = null;
     let toneFrames: Float32Array[] = [];
@@ -1071,16 +1086,42 @@
           const readable = readLuminance(image, crop, 1, 1);
           // Configured cut-out artwork keeps its own shape; opaque photos get
           // backdrop removal so they don't render as a light-backdrop negative.
-          const analysis = images.length && hasTransparency(image)
-            ? { backdrop: 0, crop, transparent: true }
-            : analyse(image);
+          let analysis: Analysis | null;
+          if (images.length && hasTransparency(image)) {
+            analysis = { backdrop: 0, crop, transparent: true };
+          } else {
+            analysis = analyse(image);
+          }
           finish(readable && analysis ? { image, analysis } : null);
         } catch {
           finish(null);
         }
       };
       image.onerror = () => finish(null);
-      image.src = source;
+      const url = new URL(source, document.baseURI);
+      if (url.origin !== location.origin || !url.pathname.toLowerCase().endsWith('.svg') || url.hash) {
+        image.src = source;
+        return;
+      }
+      void sizedArtwork(url, metadata.signal).then((blob) => {
+        if (disposed || !image.onload) return;
+        if (!blob) {
+          image.src = source;
+          return;
+        }
+        const objectURL = URL.createObjectURL(blob);
+        // A site's image policy may allow same-origin files but not blobs.
+        image.onerror = () => {
+          image.onerror = () => finish(null);
+          image.src = source;
+        };
+        image.src = objectURL;
+        metadata.signal.addEventListener('abort', () => URL.revokeObjectURL(objectURL), { once: true });
+      }).catch((error) => {
+        if (disposed || !image.onload) return;
+        console.warn('[DotField] Using original SVG', error);
+        image.src = source;
+      });
     }))).then((results) => {
       if (disposed) return;
       loaded.push(...results.filter((result): result is NonNullable<typeof result> => result !== null));
@@ -1109,9 +1150,16 @@
         schedule();
       };
       themeFrame = requestAnimationFrame(() => {
-        const transitions = host?.getAnimations() ?? [];
-        if (!transitions.length) syncPalette();
-        else void Promise.allSettled(transitions.map((animation) => animation.finished)).then(syncPalette);
+        // Scroll timelines can stay active indefinitely. Only a transition
+        // of the sampled colours warrants a second read after this frame.
+        syncPalette();
+        const transitions = host?.getAnimations().filter((animation) =>
+          'transitionProperty' in animation &&
+          (animation.transitionProperty === 'color' || animation.transitionProperty === 'outline-color')
+        );
+        if (transitions?.length) {
+          void Promise.allSettled(transitions.map((animation) => animation.finished)).then(syncPalette);
+        }
       });
       const target = lightTheme();
       if (target !== inkTarget) {
@@ -1244,6 +1292,7 @@
       pointerTarget.removeEventListener('pointerdown', onPointerDown);
       pointerTarget.removeEventListener('pointerleave', release);
       pointerTarget.removeEventListener('pointercancel', release);
+      metadata.abort();
       for (const timer of loadTimers) clearTimeout(timer);
       for (const image of pendingImages) {
         image.onload = null;

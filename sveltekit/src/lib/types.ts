@@ -199,6 +199,8 @@ export interface CommentsConfig extends GiscusConfig {
 
 export interface SiteConfig {
   title: string;
+  /** Optional public companion, enabled unless explicitly disabled. */
+  aksa?: { enabled?: boolean };
   description?: string;
   url?: string;
   site_url?: string;

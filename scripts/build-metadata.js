@@ -221,6 +221,8 @@ async function buildMetadata() {
 
   const files = await fg("**/*.md", { cwd: CONTENT_DIR });
   const publicMarkdownPaths = new Set();
+  const answerSources = [];
+  const searchDocs = [];
   const configPath = path.join(CONTENT_DIR, "raksara.yml");
   let siteConfig = { color: "purple" };
   if (fs.existsSync(configPath)) {
@@ -317,6 +319,27 @@ async function buildMetadata() {
       pages.push(entry);
     }
 
+    if (shouldIncludeInSearch(section) || section === "gallery" || section === "thoughts") {
+      const links = new Set();
+      for (const key of ["github", "linkedin", "medium", "website", "demo", "url"]) {
+        if (typeof data[key] === "string" && data[key].startsWith("https://")) links.add(data[key]);
+      }
+      // Capture public references before Markdown link destinations are stripped.
+      const prose = content.replace(/```[\s\S]*?```|<!--[\s\S]*?-->|!\[[^\]]*\]\([^)]*\)/g, "");
+      const text = stripMarkdown(prose.replace(/`([^`\n]+)`/g, "$1"));
+      for (const [url] of prose.matchAll(/https:\/\/[^\s<>"'\x60)\]]+/g)) links.add(url.replace(/[.,;:!?]+$/, ""));
+      answerSources.push({
+        section, slug: entry.slug, title: entry.title, links: [...links],
+        text: [data.summary, data.caption, text].filter(Boolean).join("\n")
+      });
+      if (shouldIncludeInSearch(section)) {
+        searchDocs.push({
+          id: entry.path, title: entry.title, tags: (data.tags || []).join(" "),
+          category: data.category || "", body: text.substring(0, 1000), section, slug: entry.slug
+        });
+      }
+    }
+
     if (data.tags && Array.isArray(data.tags)) {
       for (const tag of data.tags) {
         tags[tag] = (tags[tag] || 0) + 1;
@@ -344,34 +367,11 @@ async function buildMetadata() {
 
   const blogDirs = buildBlogDirs(posts);
 
-  const searchDocs = [];
-  for (const file of files) {
-    if (!publicMarkdownPaths.has(file.replace(/\\/g, '/'))) continue;
-    const fullPath = path.join(CONTENT_DIR, file);
-    const raw = fs.readFileSync(fullPath, "utf-8");
-    const parsed2 = parseMatter(raw, file);
-    if (!parsed2) continue;
-    const { data, content } = parsed2;
-    const section = file.split(path.sep)[0];
-    if (!shouldIncludeInSearch(section)) continue;
-    const searchSlug =
-      section === "blog"
-        ? file.replace(/^blog\//, "").replace(/\.md$/, "")
-        : path.basename(file, ".md");
-    searchDocs.push({
-      id: `content/${file}`,
-      title: data.title || searchSlug,
-      tags: (data.tags || []).join(" "),
-      category: data.category || "",
-      body: stripMarkdown(content).substring(0, 1000),
-      section,
-      slug: searchSlug,
-    });
-  }
+  write("answer-sources.json", answerSources);
 
   const miniSearch = new MiniSearch({
     fields: ["title", "tags", "category", "body"],
-    storeFields: ["title", "section", "slug", "category"],
+    storeFields: ["title", "section", "slug", "category", "tags", "body"],
     searchOptions: {
       boost: { title: 3, tags: 2, category: 1.5 },
       fuzzy: 0.2,

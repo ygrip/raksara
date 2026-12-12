@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: |
           npm ci
-          npm ci --prefix sveltekit
+          OPENUI_TELEMETRY_DISABLED=1 npm ci --prefix sveltekit
 
       - name: Test advertising and taxonomy
         run: |

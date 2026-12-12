@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { SiteConfig, TaxonomyArchivePage, TaxonomyIndex, TaxonomyKind } from '$lib/types';
 	import { loadTaxonomyIndex, loadTaxonomyPage } from '$lib/metadata';
@@ -57,7 +57,7 @@
 	}
 
 	function pageHref(target: number): string {
-		const url = new URL($page.url);
+		const url = new URL(page.url.href);
 		if (target > 1) url.searchParams.set('page', String(target));
 		else url.searchParams.delete('page');
 		return `${url.pathname}${url.search}${url.hash}`;
@@ -66,7 +66,7 @@
 	onMount(() => { mounted = true; });
 	$effect(() => {
 		if (!mounted) return;
-		const search = $page.url.searchParams;
+		const search = page.url.searchParams;
 		const currentKind = kind;
 		const currentConfig = config;
 		const currentSeed = initialArchive;
@@ -90,7 +90,7 @@
 			status = 'loading';
 			const href = taxonomyHref('tag', currentTerm, currentConfig);
 			let active = true;
-			void goto(`${href}${requested > 1 ? `?page=${requested}` : ''}${$page.url.hash}`, { replaceState: true }).catch(error => {
+			void goto(`${href}${requested > 1 ? `?page=${requested}` : ''}${page.url.hash}`, { replaceState: true }).catch(error => {
 				if (!active) return;
 				status = 'error';
 				errorMessage = error instanceof Error ? error.message : 'Navigation failed.';
@@ -98,7 +98,7 @@
 			return () => { active = false; };
 		}
 		if (retryAttempt === 0 && currentSeed?.term === currentTerm && requested === 1) {
-			loadedArchive = currentSeed;
+			loadedArchive = currentSeed ?? null;
 			status = 'ready';
 			return;
 		}

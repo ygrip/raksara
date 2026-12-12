@@ -51,9 +51,9 @@ try {
 		await page.waitForTimeout(300);
 		assert.equal(await page.locator('.search-overlay').count(), 1, 'rapid reopen survives old outro');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.waitForFunction(() => document.querySelector('#search-overlay-input').placeholder === 'Search posts, projects, pages…');
+		await page.waitForFunction(() => document.querySelector('#search-overlay-input').placeholder === 'Search site…');
 		await page.waitForTimeout(250);
-		assert.equal(await page.locator('#search-overlay-input').getAttribute('placeholder'), 'Search posts, projects, pages…', 'live reduced motion stops typewriter timers');
+		assert.equal(await page.locator('#search-overlay-input').getAttribute('placeholder'), 'Search site…', 'search hint remains static across motion changes');
 		await page.emulateMedia({ reducedMotion });
 		await page.keyboard.press('Escape');
 		await page.locator('.search-overlay').waitFor({ state: 'detached' });

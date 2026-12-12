@@ -4,7 +4,7 @@
 	import { tilt } from '$lib/actions/tilt';
 	import PortfolioBorderBeam from '$lib/components/PortfolioBorderBeam.svelte';
 	import type { PageData } from './$types';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { dotFieldImages } from '$lib/dot-field';
 	import { assetUrl, formatDate } from '$lib/utils';
 	import { buildLqipStyle, buildResponsiveAttrs } from '$lib/responsive-image';
@@ -84,7 +84,7 @@
 	const seoKeywords    = $derived(homePageConfig?.seo?.keywords ?? []);
 
 	const siteUrl = $derived(
-		String(config?.site_url || config?.url || $page.url.origin).replace(/\/+$/, '')
+		String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '')
 	);
 	const webSiteJsonLd = $derived(config ? buildWebSiteSchema(config, siteUrl) : null);
 	const personJsonLd  = $derived(config?.author ? buildPersonSchema(config, siteUrl, data.profile) : null);
@@ -94,6 +94,9 @@
 	const enabledSections = $derived(
 		homePageConfig?.sections?.filter((s) => s.enabled !== false) ?? []
 	);
+	// The generated directory is supplemental; preserve authored section order.
+	const directory = $derived(enabledSections.find(section => section.id === 'primary-sitelinks'));
+	const contentSections = $derived(enabledSections.filter(section => section.id !== 'primary-sitelinks'));
 	const useLegacyLayout = $derived(enabledSections.length === 0);
 
 	// Legacy layout derived values
@@ -143,7 +146,7 @@
 <SocialMeta title={seoTitle} description={seoDescription} url={`${siteUrl}/`} image={socialImage} />
 
 <!-- ── Hero ─────────────────────────────────────────── -->
-<section class="home-hero dot-hero" id="profile-hero" bind:this={homeHero}>
+<section class="home-hero dot-hero" class:with-companion={config?.aksa?.enabled !== false} id="profile-hero" bind:this={homeHero}>
 	<div class="home-hero-aurora" aria-hidden="true"></div>
 	{#if DotField}
 		<DotField
@@ -153,6 +156,7 @@
 		/>
 	{/if}
 	<div class="home-hero-content">
+		<div class="folio-rule" aria-hidden="true"></div>
 		<div class="home-hero-copy">
 			{#if hero?.eyebrow}
 				<p class="home-hero-eyebrow">{hero.eyebrow}</p>
@@ -194,7 +198,7 @@
 
 <!-- ── YAML-driven sections ──────────────────────────── -->
 {#if !useLegacyLayout}
-	{#each enabledSections as section (section.id ?? section.type)}
+	{#each contentSections as section (section.id ?? section.type)}
 
 		<!-- blog posts (filtered by categories) -->
 		{#if section.type === 'blog'}
@@ -226,7 +230,7 @@
 										{#if post.category}<span class="post-card-category">{post.category}</span>{/if}
 									</div>
 									<div class="post-card-tags">
-										{#each (post.tags ?? []) as tag}
+										{#each (post.tags ?? []).slice(0, 3) as tag}
 											<span class="tag">{tag}</span>
 										{/each}
 									</div>
@@ -446,6 +450,14 @@
 
 	{/each}
 
+	{#if directory?.items?.length}
+		<nav class="site-index" aria-label={directory.title ?? 'Site directory'}>
+			{#each directory.items as item}
+				<a href={item.href ?? '/'}>{item.label ?? item.title}</a>
+			{/each}
+		</nav>
+	{/if}
+
 <!-- ── Legacy fallback layout (no homepage.yaml sections) ── -->
 {:else}
 
@@ -570,12 +582,12 @@
 
 
 <style>
+	.site-index { display:flex; flex-wrap:wrap; justify-content:center; gap:0 20px; padding:20px 0; border-top:1px solid var(--border-color); }
+	.site-index a { display:inline-flex; align-items:center; min-height:44px; color:var(--text-secondary); text-decoration:underline; text-underline-offset:4px; }
+	.site-index a:hover { color:var(--text-primary); }
 	/* Keep the portrait and atmosphere; make the introduction easier to read. */
 	.home-hero.dot-hero .home-hero-eyebrow,
 	.home-hero.dot-hero .home-btn-secondary { color: var(--accent-hover); }
-	:global([data-theme="light"]) .home-hero-title .accent-gradient {
-		background-image: linear-gradient(135deg, var(--accent-hover), var(--gradient-3));
-	}
 	.home-hero.dot-hero .home-hero-subtitle {
 		font-size: clamp(1.125rem, 1.5vw, 1.3rem);
 		line-height: 1.6;
@@ -588,6 +600,8 @@
 		color: var(--text-secondary);
 		text-shadow: none;
 	}
+	/* Keep a stable landing strip above the actions, even before Aksa loads. */
+	.home-hero.with-companion .home-hero-work + .home-hero-actions { margin-top: 84px; }
 	.home-hero-work {
 		display: flex;
 		flex-wrap: wrap;
@@ -619,6 +633,8 @@
 	   approach the viewport. The intrinsic fallback keeps scroll geometry stable. */
 	.home-section {
 		content-visibility: auto;
+		/* Paint containment otherwise crops the final row's penumbra. */
+		overflow-clip-margin: 40px;
 		contain-intrinsic-size: auto 520px;
 	}
 
