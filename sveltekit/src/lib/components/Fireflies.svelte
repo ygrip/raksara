@@ -105,7 +105,7 @@
 
   function syncTwinkles() {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const paused = document.visibilityState !== 'visible' || document.body.classList.contains('reading-mode');
+    const paused = ambientPaused();
     for (const [node, { animation, peak }] of twinkles) {
       if (still) {
         animation.cancel();
@@ -135,6 +135,10 @@
     return { destroy: () => { animation.cancel(); twinkles.delete(node); } };
   }
 
+  function ambientPaused() {
+    return document.visibilityState !== 'visible' || document.body.matches('.reading-mode, .aksa-open');
+  }
+
   onMount(() => {
     const compact = matchMedia('(max-width: 768px)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -162,7 +166,8 @@
     let handoffTimer: ReturnType<typeof setTimeout> | undefined;
     const syncPause = () => {
       syncTwinkles();
-      post({ type: document.visibilityState === 'visible' && !document.body.classList.contains('reading-mode') ? 'resume' : 'pause' });
+      if (ambientPaused()) post({ type: 'pause' });
+      else post({ type: 'resume' });
     };
     const syncMotion = () => {
       post({ type: 'motion', still: reducedMotion.matches });
