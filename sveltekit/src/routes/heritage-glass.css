@@ -1290,7 +1290,6 @@ body:not(.reading-mode) #app .article-body::after {
 :root .search-overlay-content {
   display: flex; flex-direction: column; max-height: calc(100dvh - 12vh - 16px);
 }
-:root .search-overlay-header { flex: none; }
 :root .search-overlay-results { min-height: 0; overscroll-behavior: contain; }
 :root .mermaid-viewer-dialog { max-height: 100dvh; min-width: 0; }
 :root .mermaid-viewer-toolbar { padding-top: max(10px, env(safe-area-inset-top)); }
@@ -1302,10 +1301,34 @@ body:not(.reading-mode) #app .article-body::after {
   box-shadow: var(--hg-rim), 0 0 0 1px var(--hg-rule), var(--hg-modal-shadow);
 }
 :root .search-overlay-header {
+  flex: none;
+  gap: 10px;
+  margin: 8px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 16px;
+  color: var(--hg-accent-text);
   background: color-mix(in oklab, var(--hg-surface) 55%, transparent);
   box-shadow: var(--hg-rim);
 }
-:root .search-overlay-content .search-kbd { background: color-mix(in oklab, var(--hg-surface) 60%, transparent); }
+/* Treat the magnifier and text as one field, not nested focus rings. */
+.search-overlay-header:has(#search-overlay-input:focus) {
+  outline: 2px solid var(--hg-accent-text);
+  outline-offset: -1px;
+}
+.search-overlay-header #search-overlay-input {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 16px;
+  line-height: 1.5;
+  caret-color: var(--hg-accent-text);
+}
+#search-overlay-input::placeholder { color: var(--text-secondary); opacity: 1; }
+:root .search-overlay-content .search-kbd {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--hg-surface) 60%, transparent);
+}
 :root .mermaid-viewer-toolbar { background: color-mix(in oklab, var(--hg-surface) 35%, transparent); border-bottom-color: var(--hg-line-soft); }
 
 /* Gallery lightbox: frosted scrim over the page, glass controls and caption plate. */
