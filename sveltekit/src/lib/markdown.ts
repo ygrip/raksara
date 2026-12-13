@@ -1134,16 +1134,121 @@ export async function initCharts(container: HTMLElement): Promise<void> {
       };
     }
 
-    // Apply Pusaka typography and ink defaults so charts match dark smoked glass and light parchment.
-    const rootStyle = getComputedStyle(document.documentElement);
-    const chartDefaults = (Chart as { defaults?: { color?: string; borderColor?: string; font?: { family?: string } } }).defaults;
-    if (chartDefaults) {
-      const ink = rootStyle.getPropertyValue('--text-secondary').trim();
-      const rule = rootStyle.getPropertyValue('--border-color').trim();
+    // Apply Pusaka typography and concrete ink/grid colours (Chart.js/@kurkle/color
+    // does not parse color-mix()) and refresh active charts on dark/light theme toggle.
+    const resolveCanvasColor = (css: string, fallback: string): string => {
+      if (!css) return fallback;
+      const swatch = document.createElement('canvas');
+      swatch.width = swatch.height = 1;
+      const sctx = swatch.getContext('2d');
+      if (!sctx) return fallback;
+      sctx.clearRect(0, 0, 1, 1);
+      sctx.fillStyle = fallback;
+      sctx.fillStyle = css;
+      sctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = sctx.getImageData(0, 0, 1, 1).data;
+      return `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
+    };
+    const chartLib = Chart as {
+      defaults?: {
+        color?: string;
+        borderColor?: string;
+        font?: { family?: string };
+        scale?: {
+          grid?: { color?: string };
+          angleLines?: { color?: string };
+          ticks?: { color?: string; backdropColor?: string };
+          pointLabels?: { color?: string };
+        };
+        scales?: Record<string, {
+          grid?: { color?: string };
+          angleLines?: { color?: string };
+          ticks?: { color?: string; backdropColor?: string };
+          pointLabels?: { color?: string };
+        }>;
+      };
+      instances?: Record<string, {
+        options?: {
+          color?: string;
+          borderColor?: string;
+          plugins?: { legend?: { labels?: { color?: string } } };
+          scales?: Record<string, {
+            grid?: { color?: string };
+            angleLines?: { color?: string };
+            ticks?: { color?: string; backdropColor?: string };
+            pointLabels?: { color?: string };
+          }>;
+        };
+        update?: (mode?: string) => void;
+      }>;
+    };
+    const syncChartTheme = () => {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const ink = resolveCanvasColor(
+        rootStyle.getPropertyValue('--text-secondary').trim(),
+        isDark ? '#d8cbb3' : '#594833'
+      );
+      const rule = resolveCanvasColor(
+        rootStyle.getPropertyValue('--border-color').trim(),
+        isDark ? 'rgba(255,255,255,0.14)' : 'rgba(48,36,25,0.16)'
+      );
       const font = rootStyle.getPropertyValue('--font-sans').trim();
-      if (ink) chartDefaults.color = ink;
-      if (rule) chartDefaults.borderColor = rule;
-      if (font && chartDefaults.font) chartDefaults.font.family = font;
+      if (chartLib.defaults) {
+        chartLib.defaults.color = ink;
+        chartLib.defaults.borderColor = rule;
+        if (font && chartLib.defaults.font) chartLib.defaults.font.family = font;
+        const applyScaleDefaults = (sc?: {
+          grid?: { color?: string };
+          angleLines?: { color?: string };
+          ticks?: { color?: string; backdropColor?: string };
+          pointLabels?: { color?: string };
+        }) => {
+          if (!sc) return;
+          if (sc.grid) sc.grid.color = rule;
+          if (sc.angleLines) sc.angleLines.color = rule;
+          if (sc.ticks) {
+            sc.ticks.color = ink;
+            sc.ticks.backdropColor = 'transparent';
+          }
+          if (sc.pointLabels) sc.pointLabels.color = ink;
+        };
+        applyScaleDefaults(chartLib.defaults.scale);
+        if (chartLib.defaults.scales) {
+          for (const sc of Object.values(chartLib.defaults.scales)) applyScaleDefaults(sc);
+        }
+      }
+      if (chartLib.instances) {
+        for (const inst of Object.values(chartLib.instances)) {
+          if (!inst) continue;
+          if (inst.options) {
+            inst.options.color = ink;
+            inst.options.borderColor = rule;
+            if (inst.options.plugins?.legend?.labels) {
+              inst.options.plugins.legend.labels.color = ink;
+            }
+            if (inst.options.scales) {
+              for (const sc of Object.values(inst.options.scales)) {
+                if (!sc) continue;
+                if (sc.grid) sc.grid.color = rule;
+                if (sc.angleLines) sc.angleLines.color = rule;
+                if (sc.ticks) {
+                  sc.ticks.color = ink;
+                  sc.ticks.backdropColor = 'transparent';
+                }
+                if (sc.pointLabels) sc.pointLabels.color = ink;
+              }
+            }
+          }
+          inst.update?.('none');
+        }
+      }
+    };
+    syncChartTheme();
+    const win = window as Window & { __raksaraChartThemeBound?: boolean };
+    if (!win.__raksaraChartThemeBound) {
+      win.__raksaraChartThemeBound = true;
+      document.addEventListener('raksara-theme-change', syncChartTheme);
     }
 
     charts.forEach((el) => {
@@ -1447,7 +1552,15 @@ async function renderMermaid(container: HTMLElement): Promise<void> {
       return '#' + Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map(n => n.toString(16).padStart(2, '0')).join('');
     };
     const node = mix(16);
-    const line = isDark ? '#e6b76c' : '#81511d';
+    const resolveCss = (css: string, fallback: string) => {
+      if (!ctx || !css) return fallback;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = fallback;
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      return '#' + Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map(n => n.toString(16).padStart(2, '0')).join('');
+    };
+    const line = resolveCss(styles.getPropertyValue('--hg-accent-text').trim(), isDark ? '#e6b76c' : '#81511d');
     mermaid.initialize({
       startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
       // SVG text avoids host prose CSS changing foreignObject measurements.

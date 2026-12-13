@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../../routes/gallery-route.css';
 	import type { SiteConfig, TaxonomyArchivePage } from '$lib/types';
 	import { formatDate } from '$lib/utils';
 	import { buildLqipStyle, buildResponsiveAttrs } from '$lib/responsive-image';

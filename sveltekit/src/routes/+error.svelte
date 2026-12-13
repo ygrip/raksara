@@ -1,8 +1,22 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { fetchLogoSvg } from '$lib/logo';
 
   const status = $derived(page.status ?? 404);
-  const siteName = $derived(((page.data as { config?: { hero_title?: string } })?.config?.hero_title ?? 'Raksara'));
+  const config = $derived((page.data as { config?: { hero_title?: string; logo?: string } })?.config);
+  const siteName = $derived(config?.hero_title ?? 'Raksara');
+  let logoSvg = $state('');
+
+  $effect(() => {
+    const source = config?.logo;
+    logoSvg = '';
+    if (!source) return;
+    let cancelled = false;
+    fetchLogoSvg(source)
+      .then((svg) => { if (!cancelled) logoSvg = svg; })
+      .catch(() => { if (!cancelled) logoSvg = ''; });
+    return () => { cancelled = true; };
+  });
 
   function goBack() {
     if (history.length > 1) {
@@ -21,9 +35,11 @@
 
 <main class="not-found-wrap">
   <section class="not-found-shell glass-heavy">
-    <div class="not-found-brand">
-      <span class="logo-icon"><span id="site-logo-img"></span></span>
-    </div>
+    {#if logoSvg}
+      <div class="not-found-brand">
+        <span class="logo-icon" aria-hidden="true">{@html logoSvg}</span>
+      </div>
+    {/if}
 
     <div class="not-found-illustration" aria-hidden="true">
       <svg viewBox="0 0 500 500" class="not-found-illustration-art" role="img" aria-label="404 illustration">
@@ -211,7 +227,13 @@
     border-radius: 10px;
     border: 1px solid var(--hg-rule, var(--border-color));
     background: var(--hg-surface, transparent);
-    color: var(--hg-brass, var(--accent));
+    color: var(--hg-accent-text, var(--accent));
+  }
+
+  .not-found-brand .logo-icon :global(svg) {
+    width: 20px;
+    height: 20px;
+    display: block;
   }
 
   .not-found-illustration {

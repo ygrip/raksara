@@ -198,8 +198,36 @@ export function buildPageMeta(
   };
 }
 
+/** Resolve Open Graph locale (e.g. "en_US", "id_ID") from site configuration. */
+export function resolveOgLocale(config?: SiteConfig | null): string {
+  const raw = config as (SiteConfig & { lang?: string; locale?: string; comments?: { lang?: string } }) | null | undefined;
+  const candidate = String(raw?.locale || raw?.lang || raw?.comments?.lang || 'en').trim();
+  const normalized = candidate.replace('-', '_');
+  if (/^[a-z]{2,3}_[A-Z]{2}$/i.test(normalized)) {
+    const [lang, region] = normalized.split('_');
+    return `${lang.toLowerCase()}_${region.toUpperCase()}`;
+  }
+  const base = normalized.toLowerCase();
+  const defaults: Record<string, string> = {
+    en: 'en_US',
+    id: 'id_ID',
+    ja: 'ja_JP',
+    ko: 'ko_KR',
+    zh: 'zh_CN',
+    fr: 'fr_FR',
+    de: 'de_DE',
+    es: 'es_ES',
+    pt: 'pt_BR',
+  };
+  return defaults[base] ?? 'en_US';
+}
+
 /** Build WebSite JSON-LD schema for the homepage. */
-export function buildWebSiteSchema(config: SiteConfig, siteUrl: string): JsonLdObject {
+export function buildWebSiteSchema(
+  config: SiteConfig,
+  siteUrl: string,
+  opts?: { dateModified?: string }
+): JsonLdObject {
   const root = siteUrl.replace(/\/+$/, '');
   const seo = getSiteSeoConfig(config);
   const name = seo.site_name ?? config.hero_title ?? config.title ?? '';
@@ -218,7 +246,13 @@ export function buildWebSiteSchema(config: SiteConfig, siteUrl: string): JsonLdO
       ? { description: config.description ?? config.hero_subtitle }
       : {}),
     url: `${root}/`,
-    ...(config.author ? { creator: { '@id': `${root}/#author` } } : {}),
+    ...(config.author
+      ? {
+          author: { '@id': `${root}/#author` },
+          creator: { '@id': `${root}/#author` },
+        }
+      : {}),
+    ...(opts?.dateModified ? { dateModified: opts.dateModified } : {}),
   };
 }
 

@@ -14,7 +14,7 @@
 
 	let { data }: { data: PageData } = $props();
 	const bundle        = $derived(data.bundle);
-	const config        = $derived(bundle?.config);
+	const config        = $derived(data.config ?? bundle?.config);
 	const gallery       = $derived(data.gallery);
 	const imageManifest = $derived(data.imageManifest ?? null);
 	const homePageConfig = $derived(data.homePageConfig ?? null);
@@ -23,7 +23,11 @@
 	const hero         = $derived(homePageConfig?.hero);
 	const heroTitle    = $derived(hero?.title ?? config?.hero_title ?? config?.title ?? '');
 	const heroSubtitle = $derived(hero?.subtitle ?? config?.hero_subtitle ?? config?.description ?? '');
-	const heroImages = $derived(dotFieldImages(hero?.images));
+	const heroImages = $derived(
+		dotFieldImages(hero?.images).map((src) =>
+			buildResponsiveAttrs(src, imageManifest, { maxWidth: 320, includeOriginal: false }).src
+		)
+	);
 	let heroVisual: HTMLDivElement | null = $state(null);
 	let homeHero: HTMLElement | null = null;
 	let DotField: any = $state(null);
@@ -86,7 +90,24 @@
 	const siteUrl = $derived(
 		String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '')
 	);
-	const webSiteJsonLd = $derived(config ? buildWebSiteSchema(config, siteUrl) : null);
+	const latestModified = $derived.by(() => {
+		const dates: string[] = [];
+		for (const post of bundle?.posts ?? []) {
+			const candidate = (post as { updated?: string; modified?: string; date?: string }).updated
+				?? (post as { updated?: string; modified?: string; date?: string }).modified
+				?? post.date;
+			if (candidate) dates.push(String(candidate));
+		}
+		for (const thought of bundle?.thoughts ?? []) {
+			if (thought.date) dates.push(String(thought.date));
+		}
+		const profileDate = (data.profile as { updated?: string; date?: string } | null)?.updated
+			?? data.profile?.date;
+		if (profileDate) dates.push(String(profileDate));
+		dates.sort();
+		return dates.at(-1);
+	});
+	const webSiteJsonLd = $derived(config ? buildWebSiteSchema(config, siteUrl, { dateModified: latestModified }) : null);
 	const personJsonLd  = $derived(config?.author ? buildPersonSchema(config, siteUrl, data.profile) : null);
 	const socialImage   = $derived(resolveDefaultOgImage('/', siteUrl, config?.og_defaults));
 
@@ -204,7 +225,7 @@
 		{#if section.type === 'blog'}
 			{@const posts = getSectionPosts(section)}
 			{#if posts.length}
-				<div class="home-section">
+				<section class="home-section">
 					<div class="home-section-header">
 						<h2>{section.title ?? 'Recent Posts'}</h2>
 						<a href="/blog" aria-label="All blog posts">All blog posts →</a>
@@ -238,14 +259,14 @@
 							</a>
 						{/each}
 					</div>
-				</div>
+				</section>
 			{/if}
 
 		<!-- portfolio / projects -->
 		{:else if section.type === 'projects'}
 			{@const items = getSectionPortfolio(section)}
 			{#if items.length}
-				<div class="home-section">
+				<section class="home-section">
 					<div class="home-section-header">
 						<h2>{section.title ?? 'Projects'}</h2>
 						<a href="/portfolio" aria-label="All portfolio projects">All portfolio projects →</a>
@@ -256,7 +277,7 @@
 					<div class="portfolio-grid" use:tilt={{ selector: '.portfolio-card' }}>
 						{#each items as item}
 							<div class="home-card-depth">
-							<div class="portfolio-card">
+							<article class="portfolio-card">
 								{#if item.featured}<PortfolioBorderBeam />{/if}
 								<a
 									href={portfolioHref(item.slug)}
@@ -285,17 +306,17 @@
 										{/if}
 									</div>
 								{/if}
-							</div>
+							</article>
 							</div>
 						{/each}
 					</div>
-				</div>
+				</section>
 			{/if}
 
 		<!-- static info/link cards from YAML items -->
 		{:else if section.type === 'cards'}
 			{#if section.items?.length}
-				<div class="home-section">
+				<section class="home-section">
 					<div class="home-section-header">
 						<h2>{section.title ?? 'Topics'}</h2>
 					</div>
@@ -341,36 +362,38 @@
 							{/if}
 						{/each}
 					</div>
-				</div>
+				</section>
 			{/if}
 
 		<!-- link list -->
 		{:else if section.type === 'links'}
 			{#if section.items?.length}
-				<div class="home-section home-section-links">
+				<section class="home-section home-section-links">
 					<div class="home-section-header">
 						<h2>{section.title ?? 'Links'}</h2>
 					</div>
 					{#if section.description}
 						<p class="home-section-desc">{section.description}</p>
 					{/if}
-					<div class="home-links-list">
+					<ul class="home-links-list">
 						{#each section.items as item}
-							<a href={item.href ?? '/'} class="home-link-item">
-								<div class="home-link-item-label">{item.label ?? item.title ?? ''}</div>
-								{#if item.description}<p class="home-link-item-desc">{item.description}</p>{/if}
-								<span class="home-link-item-arrow">→</span>
-							</a>
+							<li>
+								<a href={item.href ?? '/'} class="home-link-item">
+									<div class="home-link-item-label">{item.label ?? item.title ?? ''}</div>
+									{#if item.description}<p class="home-link-item-desc">{item.description}</p>{/if}
+									<span class="home-link-item-arrow">→</span>
+								</a>
+							</li>
 						{/each}
-					</div>
-				</div>
+					</ul>
+				</section>
 			{/if}
 
 		<!-- thoughts -->
 		{:else if section.type === 'thoughts'}
 			{@const thoughts = getSectionThoughts(section)}
 			{#if thoughts.length}
-				<div class="home-section">
+				<section class="home-section">
 					<div class="home-section-header">
 						<h2>{section.title ?? 'Thoughts'}</h2>
 						<a href="/thoughts" aria-label="All thoughts">All thoughts →</a>
@@ -380,16 +403,16 @@
 					{/if}
 					<div class="thoughts-list">
 						{#each thoughts as thought}
-							<div class="thought-card">
+							<article class="thought-card">
 								<p class="thought-body">{thought.body ?? thought.title}</p>
 								<div class="thought-meta">
 									{#if thought.title}<span class="thought-title">{thought.title}</span>{/if}
 									<time class="thought-date" datetime={thought.date}>{formatDate(thought.date)}</time>
 								</div>
-							</div>
+							</article>
 						{/each}
 					</div>
-				</div>
+				</section>
 			{/if}
 
 		<!-- gallery widget -->
@@ -397,7 +420,7 @@
 			{#if gallery && gallery.length > 0}
 				{@const stackSources = galleryCover ? [galleryCover, galleryCover, galleryCover] : gallery.slice(0, 3).map((g) => g.image ?? g.images?.[0]?.src ?? '')}
 				{#if stackSources.length}
-					<div class="home-section">
+					<section class="home-section">
 						{#if section.title}
 							<div class="home-section-header">
 								<h2>{section.title}</h2>
@@ -408,7 +431,7 @@
 							<p class="home-section-desc">{section.description}</p>
 						{/if}
 						<div class="gallery-window">
-							<a href="/gallery" class="gallery-window-link" aria-label="View gallery">
+							<a href="/gallery" class="gallery-window-link" aria-label="Gallery — view personal gallery">
 								<div class="gallery-window-chrome">
 									<div class="gallery-window-dots">
 										<span class="dot red"></span>
@@ -423,28 +446,28 @@
 											{@const src = stackSources[Math.min(idx, stackSources.length - 1)]}
 											{@const lqip = buildLqipStyle(src, imageManifest)}
 											<div class="gallery-stack-card layer-{idx + 1} is-loading" class:lqip-shown={!!lqip} style={lqip}>
-												<img {...buildResponsiveAttrs(src, imageManifest, { sizes: '(max-width: 900px) 72vw, 560px', maxWidth: 960 })} alt="Gallery preview {idx + 1}" />
+												<img {...buildResponsiveAttrs(src, imageManifest, { sizes: '(max-width: 900px) 72vw, 560px', maxWidth: 960 })} alt="" aria-hidden="true" />
 											</div>
 										{/each}
 									</div>
 								</div>
 							</a>
 						</div>
-					</div>
+					</section>
 				{/if}
 			{/if}
 
 		<!-- free text / prose -->
 		{:else if section.type === 'text'}
 			{#if section.body}
-				<div class="home-section">
+				<section class="home-section">
 					{#if section.title}
 						<div class="home-section-header">
 							<h2>{section.title}</h2>
 						</div>
 					{/if}
 					<p class="home-text-body">{section.body}</p>
-				</div>
+				</section>
 			{/if}
 		{/if}
 
@@ -452,9 +475,11 @@
 
 	{#if directory?.items?.length}
 		<nav class="site-index" aria-label={directory.title ?? 'Site directory'}>
-			{#each directory.items as item}
-				<a href={item.href ?? '/'}>{item.label ?? item.title}</a>
-			{/each}
+			<ul class="site-index-list">
+				{#each directory.items as item}
+					<li><a href={item.href ?? '/'}>{item.label ?? item.title}</a></li>
+				{/each}
+			</ul>
 		</nav>
 	{/if}
 
@@ -534,7 +559,7 @@
 		{#if stackSources.length}
 			<div class="home-section">
 				<div class="gallery-window">
-					<a href="/gallery" class="gallery-window-link" aria-label="View gallery">
+					<a href="/gallery" class="gallery-window-link" aria-label="Gallery — view personal gallery">
 						<div class="gallery-window-chrome">
 							<div class="gallery-window-dots">
 								<span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
@@ -547,7 +572,7 @@
 									{@const src = stackSources[Math.min(idx, stackSources.length - 1)]}
 									{@const lqip = buildLqipStyle(src, imageManifest)}
 									<div class="gallery-stack-card layer-{idx + 1} is-loading" class:lqip-shown={!!lqip} style={lqip}>
-										<img {...buildResponsiveAttrs(src, imageManifest, { sizes: '(max-width: 900px) 72vw, 560px', maxWidth: 960 })} alt="Gallery preview {idx + 1}" />
+										<img {...buildResponsiveAttrs(src, imageManifest, { sizes: '(max-width: 900px) 72vw, 560px', maxWidth: 960 })} alt="" aria-hidden="true" />
 									</div>
 								{/each}
 							</div>
@@ -583,8 +608,13 @@
 
 <style>
 	.site-index { display:flex; flex-wrap:wrap; justify-content:center; gap:0 20px; padding:20px 0; border-top:1px solid var(--border-color); }
+	.site-index-list { display:contents; list-style:none; margin:0; padding:0; }
+	.site-index-list li { display:contents; }
 	.site-index a { display:inline-flex; align-items:center; min-height:44px; color:var(--text-secondary); text-decoration:underline; text-underline-offset:4px; }
 	.site-index a:hover { color:var(--text-primary); }
+	.home-links-list { list-style:none; margin:0; padding:0; }
+	.home-links-list li { display:flex; }
+	.home-links-list .home-link-item { width:100%; }
 	/* Keep the portrait and atmosphere; make the introduction easier to read. */
 	.home-hero.dot-hero .home-hero-eyebrow,
 	.home-hero.dot-hero .home-btn-secondary { color: var(--accent-hover); }
@@ -627,20 +657,5 @@
 	.home-hero a:focus-visible {
 		outline: 2px solid var(--text-primary);
 		outline-offset: 4px;
-	}
-
-	/* Skip layout/paint work for below-the-fold homepage sections until they
-	   approach the viewport. The intrinsic fallback keeps scroll geometry stable. */
-	.home-section {
-		content-visibility: auto;
-		/* Paint containment otherwise crops the final row's penumbra. */
-		overflow-clip-margin: 40px;
-		contain-intrinsic-size: auto 520px;
-	}
-
-	@media (max-width: 767px) {
-		.home-section {
-			contain-intrinsic-size: auto 620px;
-		}
 	}
 </style>

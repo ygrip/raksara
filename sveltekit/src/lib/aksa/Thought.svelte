@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import { command, localDestinations, reveal, sections, type Destination } from './commands';
-	import { type Match, semantic, toggleSemantic } from './semantic.svelte';
+	import { type Match, restoreSemantic, semantic, toggleSemantic } from './semantic.svelte';
 	import { contentLinks, highlightText, publicPath, scrollPage } from './page-actions';
 	import { evidence, type Evidence } from './evidence';
 	import { rankedSearch } from './rank';
@@ -180,6 +180,7 @@
 		if (box) align();
 	});
 	onMount(() => {
+		void restoreSemantic();
 		align();
 		input?.focus({ preventScroll: true });
 		const observer = new ResizeObserver(align);

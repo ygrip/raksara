@@ -4,7 +4,6 @@
 	import './heritage-glass.css';
 	import './motion.css';
 	import './popup-motion.css';
-	import './tab-container.css';
 	import { popupMotion, sidebarDialog } from '$lib/popup-motion';
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
@@ -12,9 +11,10 @@
 	import type { LayoutData } from './$types';
 	import ContentFooter from '$lib/components/ContentFooter.svelte';
 	import AdcashAutoTag from '$lib/components/AdcashAutoTag.svelte';
-	import { getGiscusConfig, resolveDefaultOgImage } from '$lib/seo';
+	import { getGiscusConfig, resolveDefaultOgImage, resolveOgLocale } from '$lib/seo';
 	import { resolveAdsenseConfig, isAdsensePathEligible } from '$lib/advertising.js';
 	import { assetUrl } from '$lib/utils';
+	import { fetchLogoSvg } from '$lib/logo';
 	import { themeTokens, themeBootstrap } from '$lib/theme';
 	import { isTaxonomyPath, isIndexableTaxonomyPath } from '$lib/taxonomy.js';
 	import { isConfiguredNoindexPath } from '$lib/indexing.js';
@@ -115,6 +115,7 @@
 		String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '')
 	);
 	const defaultOgImage = $derived(resolveDefaultOgImage(currentPath, siteRoot, config?.og_defaults));
+	const ogLocale = $derived(resolveOgLocale(config));
 	function isActiveLink(href: string): boolean {
 		const normalizedHref = href === '/' ? '/' : href.replace(/\/$/, '');
 		const normalizedPath = currentPath === '/' ? '/' : currentPath.replace(/\/$/, '');
@@ -355,8 +356,7 @@
 			// BL-014: SVG logo injection
 			if (config.logo) {
 				// Fetch and inject inline SVG to allow CSS colour overrides
-				fetch(assetUrl(config.logo))
-					.then((r) => (r.ok ? r.text() : Promise.reject()))
+				fetchLogoSvg(config.logo)
 					.then((svg) => {
 						const logoEl = document.getElementById('site-logo-img');
 						if (logoEl) logoEl.innerHTML = svg;
@@ -532,7 +532,6 @@
 	<meta name="mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<link rel="icon" type="image/svg+xml" href={`/favicon.svg${pwaAssetQuery}`} />
-	<link rel="icon" type="image/x-icon" href={`/favicon.ico${pwaAssetQuery}`} />
 	<link rel="apple-touch-icon" href={`/apple-touch-icon.png${pwaAssetQuery}`} />
 	<link rel="manifest" href={`/site.webmanifest${pwaAssetQuery}`} />
 	<!-- DNS prefetch / preconnect for third-party origins -->
@@ -556,7 +555,11 @@
 	{#if !routeOwnsCanonical}
 		<link rel="canonical" href={canonicalHref} />
 	{/if}
+	{#if config?.author}
+		<meta name="author" content={config.author} />
+	{/if}
 	<meta property="og:site_name" content={config?.hero_title ?? config?.title ?? ''} />
+	<meta property="og:locale" content={ogLocale} />
 	{#if !routeOwnsSocialMeta}
 		<meta property="og:type" content="website" />
 		<meta name="twitter:card" content="summary_large_image" />
@@ -571,6 +574,8 @@
 		<link id="hljs-light" rel="stylesheet" href="/vendor/hljs/styles/github.min.css" media={currentTheme === 'light' ? 'all' : 'not all'} />
 	{/if}
 </svelte:head>
+
+<a href="#content" class="skip-link">Skip to content</a>
 
 <!-- Static dot grid and accent lighting; fireflies are deferred, compositor-only CSS animation. -->
 <div class="bg-gradient" aria-hidden="true">
@@ -668,7 +673,7 @@
 		</nav>
 	</nav>
 
-	<main id="content">
+	<main id="content" tabindex="-1">
 		<div class="page-content">
 			{@render children()}
 			{#if !routeUsesLocalFooter}
@@ -693,6 +698,36 @@
 {/if}
 
 <style>
+	.skip-link {
+		position: fixed;
+		top: 12px;
+		left: 12px;
+		z-index: 10001;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: 999px;
+		border: 2px solid var(--accent);
+		background: var(--bg-primary);
+		color: var(--text-primary);
+		font-weight: 600;
+		text-decoration: none;
+		box-shadow: var(--card-shadow);
+		transform: translateY(-200%);
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.skip-link:focus,
+	.skip-link:focus-visible {
+		transform: translateY(0);
+		opacity: 1;
+		pointer-events: auto;
+		outline: 3px solid var(--text-primary);
+		outline-offset: 3px;
+	}
+
 	#content {
 		display: flex;
 		flex-direction: column;

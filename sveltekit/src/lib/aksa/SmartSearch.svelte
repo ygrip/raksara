@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { semantic, startSemantic, removeSemantic, restoreSemantic } from './semantic.svelte';
-	let { owl, position, hidden }: {
+	let { owl, position, hidden, onStatusChange }: {
 		owl: HTMLButtonElement; position?: { x: number; y: number }; hidden: boolean;
+		onStatusChange?: (active: boolean) => void;
 	} = $props();
 	let panel: HTMLDialogElement;
 	let badge = $state<HTMLButtonElement>();
 	let opened = $state(false);
 
 	onMount(() => { void restoreSemantic(); });
+	$effect(() => { onStatusChange?.(semantic.loading || Boolean(semantic.notice)); });
 
 	export function show() {
 		semantic.notice = '';

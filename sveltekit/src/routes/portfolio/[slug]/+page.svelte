@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../../article-route.css';
 	import { onMount, tick } from 'svelte';
 	import type { PageData } from './$types';
 	import { initArticleFeatures } from '$lib/markdown';

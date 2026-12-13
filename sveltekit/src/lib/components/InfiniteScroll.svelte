@@ -152,7 +152,7 @@
 		content: '';
 		width: 28px;
 		height: 1px;
-		background: linear-gradient(90deg, transparent, var(--hg-brass, var(--accent)), transparent);
+		background: linear-gradient(90deg, transparent, var(--hg-line-strong, var(--accent)), transparent);
 		opacity: 0.7;
 	}
 

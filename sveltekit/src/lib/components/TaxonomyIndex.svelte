@@ -210,8 +210,8 @@
 	.taxonomy-match {
 		padding: 0 3px;
 		border-radius: 4px;
-		background: var(--hg-brass, color-mix(in srgb, var(--accent) 28%, transparent));
-		color: var(--hg-paper, inherit);
+		background: var(--hg-btn, color-mix(in srgb, var(--accent) 28%, transparent));
+		color: var(--hg-btn-ink, inherit);
 		font-weight: 650;
 	}
 

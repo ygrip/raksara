@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from './gl';
 
 const { sin, cos, PI: pi } = Math;
 
@@ -20,20 +20,20 @@ export type Feather = {
 // grain averages out instead of flickering as Aksa turns.
 export function plumageMaterial() {
 	const canvas = document.createElement('canvas');
-	canvas.width = 128;
-	canvas.height = 256;
+	canvas.width = 64;
+	canvas.height = 128;
 	const ctx = canvas.getContext('2d')!;
 	ctx.fillStyle = '#eeeeee';
-	ctx.fillRect(0, 0, 128, 256);
+	ctx.fillRect(0, 0, 64, 128);
 	for (const side of [-1, 1]) {
-		for (let i = -12; i < 64; i++) {
+		for (let i = -6; i < 32; i++) {
 			const y = i * 4 + side * Math.sin(i * 1.3);
-			const sweep = 18 + 22 * Math.sin(i * 0.042);
+			const sweep = 9 + 11 * Math.sin(i * 0.084);
 			ctx.beginPath();
-			ctx.moveTo(64, y);
-			ctx.quadraticCurveTo(64 + side * 31, y + sweep * 0.3, 64 + side * 66, y + sweep);
+			ctx.moveTo(32, y);
+			ctx.quadraticCurveTo(32 + side * 15.5, y + sweep * 0.3, 32 + side * 33, y + sweep);
 			ctx.strokeStyle = 'rgba(20,20,20,.24)';
-			ctx.lineWidth = 1.2;
+			ctx.lineWidth = 1;
 			ctx.stroke();
 		}
 	}
@@ -46,21 +46,24 @@ export function plumageMaterial() {
 // its own curved shaft, cambered vanes, off-centre ridge and split outer edge.
 export function plumage(parent: T.Object3D, material: T.Material, feathers: Feather[]) {
 	const points: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
-	const lanes = [-1, -0.94, -0.76, -0.45, -0.11, -0.035, 0, 0.035, 0.14, 0.48, 0.78, 0.94, 1];
+	const lanes = [-1, -0.78, -0.38, 0, 0.38, 0.78, 1];
 	const buff = new T.Color(0xf3cc8b);
 	const gilt = new T.Color(0xffce77);
 	const tangent = new T.Vector3(), across = new T.Vector3(), outward = new T.Vector3();
 	const center = new T.Vector3(), vertex = new T.Vector3(), paint = new T.Color();
+	const v0 = new T.Vector3(), v1 = new T.Vector3(), v2 = new T.Vector3();
+	const normal = new T.Vector3(), base = new T.Color(), tipColor = new T.Color();
+	const shaft = new T.QuadraticBezierCurve3(v0, v1, v2);
 	for (const [index, feather] of feathers.entries()) {
-		const shaft = new T.QuadraticBezierCurve3(
-			new T.Vector3(...feather.base), new T.Vector3(...feather.bend), new T.Vector3(...feather.tip)
-		);
-		const normal = new T.Vector3(...feather.normal);
-		const base = new T.Color(feather.color);
-		const tipColor = new T.Color(feather.tipColor ?? feather.color);
-		let rows = 24;
-		if (feather.soft) rows = 14;
-		const split = 14 + index % 5;
+		v0.set(...feather.base);
+		v1.set(...feather.bend);
+		v2.set(...feather.tip);
+		normal.set(...feather.normal);
+		base.set(feather.color);
+		tipColor.set(feather.tipColor ?? feather.color);
+		let rows = 12;
+		if (feather.soft) rows = 7;
+		const split = Math.min(rows - 2, 6 + index % 4);
 		for (let row = 0; row <= rows; row++) {
 			const t = row / rows;
 			let relief = 1;
