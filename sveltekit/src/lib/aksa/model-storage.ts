@@ -1,3 +1,5 @@
+import { savedBytes, weightBytes, weightResponse } from './answer-download';
+
 // Both workers and all tabs share the same origin quota. Hold this lock only
 // while preparing the model, never during indexing or inference.
 const lock = 'raksara-aksa-model-storage';
@@ -8,6 +10,7 @@ export const searchRevision = '2c4055b12046f11709e9df2c122e59ffbdc2f900';
 export const searchCache = 'raksara-aksa-meaning-v1';
 export const answerCache = 'raksara-aksa-answers-v1';
 export const answerRevision = '4799e655597b49210adb5c1ebe5b9d3bd04005a0';
+export const weightUrl = `https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX-OPT/resolve/${answerRevision}/onnx/model_q4.onnx_data`;
 export const summaryCache = 'raksara-aksa-summary-v1';
 
 export class ModelStorageError extends Error {}
@@ -59,7 +62,7 @@ export function searchInstalled() {
 }
 
 export function answerInstalled() {
-	return installed(answerCache, answerRevision, ['/model_q4.onnx', '/model_q4.onnx_data', '/tokenizer.json']);
+	return installed(answerCache, answerRevision, ['/model_q4.onnx', '/tokenizer.json']);
 }
 
 async function installed(name: string, revision: string, required: string[]) {
@@ -68,11 +71,27 @@ async function installed(name: string, revision: string, required: string[]) {
 	const markerFile = await cache.match(marker);
 	if (!markerFile) return false;
 	const expected: [string, number][] = await markerFile.json();
+	if (name === answerCache && !weightsComplete(new Map(expected))) return false;
 	if (!required.every(file => expected.some(([url]) => url.endsWith(file)))) return false;
 	for (const [url, bytes] of expected) {
 		if (!url.includes(`/resolve/${revision}/`) || size(await cache.match(url)) !== bytes) return false;
 	}
 	return true;
+}
+
+function weightsComplete(files: Map<string, number>) {
+	return files.get(weightUrl) === weightBytes || savedBytes(weightUrl, files) === weightBytes;
+}
+
+export async function answerCheckpoint() {
+	if (!await caches.has(answerCache)) return 0;
+	const cache = await caches.open(answerCache);
+	const files = new Map<string, number>();
+	for (const key of await cache.keys()) {
+		if (key.url.startsWith(weightUrl)) files.set(key.url, size(await cache.match(key)));
+	}
+	if (weightsComplete(files)) return 97;
+	return Math.floor(savedBytes(weightUrl, files) / 4_125_000);
 }
 
 export async function modelFiles(name: string, revision: string, limit: number) {
@@ -93,6 +112,7 @@ export async function modelFiles(name: string, revision: string, limit: number) 
 		const expected: [string, number][] = await manifest.json();
 		complete = expected.length > 0 && expected.every(([url, bytes]) => files.get(url) === bytes);
 	}
+	if (name === answerCache && !weightsComplete(files)) complete = false;
 	if (!complete) {
 		// Old and interrupted caches can contain some usable files. Do not
 		// discard those files or mistake the cache's existence for completion.
@@ -128,11 +148,20 @@ export async function modelFiles(name: string, revision: string, limit: number) 
 	}
 	return {
 		complete,
-		cache: { match: (url: string) => cache.match(url), put },
+		cache: {
+			async match(url: string) {
+				const stored = await cache.match(url);
+				if (stored || name !== answerCache || url !== weightUrl) return stored;
+				// Serve one stream to Transformers without a second full-size copy.
+				return weightResponse(url, savedBytes(url, files), cache, put);
+			},
+			put
+		},
 		async finish() {
 			// Transformers may catch failed puts internally. Never label an
 			// interrupted download as installed or retry it automatically.
 			if (failure) throw failure;
+			if (name === answerCache && !weightsComplete(files)) throw new ModelStorageError('Answer download incomplete.');
 			if (!complete && files.size) await cache.put(marker, Response.json([...files]));
 		}
 	};

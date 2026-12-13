@@ -11,24 +11,34 @@
 	let opened = $state(false);
 
 	let initialized = $state(false);
+	const downloading = $derived(semantic.loading || localAnswers.loading);
+	const progress = $derived.by(() => {
+		if (localAnswers.loading) return localAnswers.progress;
+		return semantic.progress;
+	});
+	const notice = $derived(localAnswers.notice || semantic.notice);
 	onMount(() => { void restoreLevel().then(() => { initialized = true; }); });
-	$effect(() => { onStatusChange?.(semantic.loading || Boolean(semantic.notice)); });
+	$effect(() => { onStatusChange?.(downloading || Boolean(notice)); });
 
 	export function show() {
-		semantic.notice = '';
+		dismissNotice();
 		opened = true;
 		panel.showModal();
 	}
 	function close() {
 		panel.close();
 	}
-	function enable() {
-		chooseLevel('search');
+	function dismissNotice() {
+		semantic.notice = '';
+		localAnswers.notice = '';
+	}
+	function enable(level: 'search' | 'answers') {
+		chooseLevel(level);
 		close();
 	}
 	$effect(() => {
-		if (!semantic.notice) return;
-		const dismiss = () => { semantic.notice = ''; };
+		if (!notice) return;
+		const dismiss = dismissNotice;
 		const timer = setTimeout(dismiss, 5000);
 		owl.addEventListener('pointerdown', dismiss);
 		owl.addEventListener('keydown', dismiss);
@@ -81,7 +91,7 @@
 			<progress aria-label="Search setup" value={semantic.progress} max="100"></progress>
 			<button class="remove" onclick={removeSemantic}>Cancel and delete</button>
 		{/if}
-		<p>Keep this tab open. Reopen Smarter search to check progress.</p>
+		<p>You can browse while this downloads. Tap the progress above Aksa to return.</p>
 		<button class="primary" onclick={close}>Continue in background</button>
 	{:else}
 		<fieldset disabled={!initialized || semantic.removing || localAnswers.removing}>
@@ -94,7 +104,7 @@
 			<div class="details">
 				<strong>Related search · ~163 MB</strong>
 				<p>MiniLM finds similar passages across languages, even with different wording.</p>
-				<button class="primary" aria-pressed={semantic.enabled} onclick={enable}>
+				<button class="primary" aria-pressed={semantic.enabled} onclick={() => enable('search')}>
 					{#if semantic.installed}Use saved MiniLM{:else}Enable smarter search · download{/if}
 				</button>
 				{#if semantic.installed || semantic.status}<button class="remove" onclick={removeSemantic}>Delete search model</button>{/if}
@@ -102,8 +112,10 @@
 			<div class="details">
 				<strong>Local answers · ~448 MB</strong>
 				<p>Qwen3 0.6B writes answers from retrieved excerpts. No MiniLM required. Slower on phones; check the sources for mistakes.</p>
-				<button class="primary" aria-pressed={localAnswers.enabled} onclick={() => chooseLevel('answers')}>
-					{#if localAnswers.installed}Use saved Qwen3{:else}Download Qwen3 and enable{/if}
+				<button class="primary" aria-pressed={localAnswers.enabled} onclick={() => enable('answers')}>
+					{#if localAnswers.installed}Use saved Qwen3
+					{:else if localAnswers.partial && localAnswers.progress}Resume Qwen3 · {localAnswers.progress}% saved
+					{:else}Download Qwen3 and enable{/if}
 				</button>
 				{#if localAnswers.installed || localAnswers.partial}<button class="remove" onclick={removeAnswers}>Delete answer model</button>{/if}
 			</div>
@@ -112,14 +124,15 @@
 		<div role="status">{localAnswers.status || semantic.status}</div>
 	{/if}
 </dialog>
-{#if !hidden && !opened && (semantic.loading || semantic.notice)}
-	<button class="badge" class:downloading={semantic.loading} bind:this={badge} onclick={show} aria-haspopup="dialog">
-		{#if semantic.loading}
+{#if !hidden && !opened && (downloading || notice)}
+	<button class="badge" class:downloading bind:this={badge} onclick={show} aria-haspopup="dialog">
+		{#if downloading}
 			<span class="gem" aria-hidden="true"></span>
-			<progress aria-label="Smarter search setup" max="100" value={semantic.progress}></progress>
-			<span class="percent">{semantic.progress}%</span>
+			{#if localAnswers.loading}Qwen3{:else}MiniLM{/if}
+			<progress aria-label="Model download" max="100" value={progress}></progress>
+			<span class="percent">{progress}%</span>
 		{:else}
-			<span role="status">{semantic.notice}</span>
+			<span role="status">{notice}</span>
 		{/if}
 	</button>
 {/if}

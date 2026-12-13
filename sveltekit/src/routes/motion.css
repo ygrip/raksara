@@ -250,8 +250,8 @@ html.is-reading body.reading-mode #app .article-top-bar .article-actions {
             animation-range: exit 0% exit 100%;
         }
 
-        /* Cover image drifts slower than the page inside its frame. */
-        .post-article .article-cover img {
+        /* Move only the reflected light; keep all four edges of the art visible. */
+        .post-article .cover-stage::before {
             animation: rk-cover-drift linear both;
             animation-timeline: view();
             animation-range: cover 0% cover 100%;

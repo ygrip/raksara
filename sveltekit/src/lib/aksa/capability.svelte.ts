@@ -1,9 +1,9 @@
-import { answerCache, answerInstalled, deleteModel } from './model-storage';
+import { answerCache, answerCheckpoint, answerInstalled, deleteModel } from './model-storage';
 import { restoreSemantic, semantic, startSemantic, toggleSemantic } from './semantic.svelte';
 import type { Evidence } from './evidence';
 
 const preference = 'aksa-local-answers';
-export const localAnswers = $state({ enabled: false, installed: false, partial: false, loading: false, removing: false, progress: 0, status: '' });
+export const localAnswers = $state({ enabled: false, installed: false, partial: false, loading: false, removing: false, progress: 0, notice: '', status: '' });
 let worker: Worker | undefined;
 let ready = false;
 let serial = 0;
@@ -21,7 +21,11 @@ async function restore() {
 		await restoreSemantic();
 		localAnswers.installed = await answerInstalled();
 		localAnswers.partial = !localAnswers.installed && await caches.has(answerCache);
+		if (localAnswers.partial) localAnswers.progress = await answerCheckpoint();
 		localAnswers.enabled = localAnswers.installed && localStorage.getItem(preference) === 'true' && !semantic.enabled;
+		if (localAnswers.partial && sessionStorage.getItem('aksa-downloading') === 'true' && !semantic.enabled) {
+			start(false);
+		}
 	} catch (error) { console.warn('[Aksa] Could not restore answer model', error); }
 }
 
@@ -31,7 +35,15 @@ function remember(enabled: boolean) {
 	catch (error) { console.warn('[Aksa] Cannot save answer level', error); }
 }
 
+function trackTransfer(active: boolean) {
+	try {
+		if (active) sessionStorage.setItem('aksa-downloading', 'true');
+		else sessionStorage.removeItem('aksa-downloading');
+	} catch (error) { console.warn('[Aksa] Cannot track active transfer', error); }
+}
+
 function stop() {
+	trackTransfer(false);
 	worker?.terminate();
 	worker = undefined;
 	ready = false;
@@ -58,6 +70,12 @@ function fail(reason: string) {
 	stop();
 	remember(false);
 	localAnswers.status = reason;
+	if (localAnswers.partial) {
+		void answerCheckpoint().then(progress => {
+			if (!worker && localAnswers.partial) localAnswers.progress = progress;
+		}).catch(error => console.warn('[Aksa] Could not read checkpoint', error));
+	}
+	localAnswers.notice = 'Local answers unavailable. Using basic mode.';
 }
 
 function generate() {
@@ -71,7 +89,8 @@ function start(cachedOnly: boolean) {
 		if (!window.caches || !window.WebAssembly) throw new Error('Local storage or WebAssembly unavailable');
 		localAnswers.loading = true;
 		localAnswers.partial = !cachedOnly;
-		localAnswers.progress = 0;
+		if (cachedOnly) localAnswers.progress = 0;
+		else trackTransfer(true);
 		const next = new Worker(new URL('./answer.worker.ts', import.meta.url), { type: 'module' });
 		worker = next;
 		next.onerror = () => {
@@ -80,13 +99,15 @@ function start(cachedOnly: boolean) {
 		next.onmessage = ({ data }) => {
 			if (worker !== next) return;
 			if (data.failed) return fail(data.reason);
-			if (data.progress !== undefined) localAnswers.progress = data.progress;
+			if (data.progress !== undefined) localAnswers.progress = Math.max(localAnswers.progress, data.progress);
 			if (data.ready) {
+				trackTransfer(false);
 				ready = true;
 				localAnswers.installed = true;
 				localAnswers.partial = false;
 				localAnswers.loading = false;
 				remember(true);
+				if (!cachedOnly) localAnswers.notice = 'Qwen3 is ready. Local answers are on.';
 				generate();
 			} else if (pending && data.id === pending.id) {
 				pending.resolve(data.text);
@@ -108,6 +129,7 @@ export async function removeAnswers() {
 		await deleteModel(answerCache);
 		localAnswers.installed = false;
 		localAnswers.partial = false;
+		localAnswers.progress = 0;
 		localAnswers.status = 'Answer model removed.';
 	} catch (error) {
 		console.warn('[Aksa] Answer model removal failed', error);

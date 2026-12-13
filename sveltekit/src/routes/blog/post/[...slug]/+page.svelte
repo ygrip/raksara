@@ -21,7 +21,15 @@
 	const markdown = $derived(data.markdown);
 	const config = $derived(data.config);
 	const imageManifest = $derived(data.imageManifest ?? null);
-	const renderedHtml = $derived(data.renderedHtml ?? '');
+	const renderedHtml = $derived.by(() => {
+		const html = data.renderedHtml ?? '';
+		if (!isPoem) return html;
+		// Preserve the original heading and anchor; stop at the next peer section.
+		return html.replace(
+			/(?:<hr>\s*)?(<h2 id="(?:reading-notes|catatan-pembacaan)">(?:Reading Notes|Catatan Pembacaan)<\/h2>)([\s\S]+?)(?=<h[12]\b|$)/gi,
+			'<details class="reading-notes"><summary>$1</summary>$2</details>'
+		);
+	});
 	const articleCoverSizes = '(max-width: 832px) calc(100vw - 32px), 800px';
 
 	let articleEl: HTMLElement | null = null;
@@ -215,12 +223,6 @@
 	</div>
 
 	<header class="article-header" class:poem-header={isPoem} use:readingFocus>
-		{#if post?.cover}
-			{@const coverLqip = buildLqipStyle(post.cover, imageManifest)}
-			<div class="article-cover is-loading" class:lqip-shown={!!coverLqip} style={coverLqip}>
-				<img {...buildResponsiveAttrs(post.cover, imageManifest, { sizes: articleCoverSizes, eager: true })} alt="" />
-			</div>
-		{/if}
 		{#if post?.category || post?.status}
 			<div class="article-header-context">
 				{#if post?.category}<a href={taxonomyHref('category', post.category, config)} class="post-card-category">{post.category}</a>{/if}
@@ -250,6 +252,14 @@
 		</div>
 	</header>
 
+	{#if post?.cover}
+		{@const coverLqip = buildLqipStyle(post.cover, imageManifest)}
+		<div class="cover-stage" style={coverLqip}>
+			<div class="article-cover is-loading" class:lqip-shown={!!coverLqip}>
+				<img {...buildResponsiveAttrs(post.cover, imageManifest, { sizes: articleCoverSizes, eager: true })} alt="" />
+			</div>
+		</div>
+	{/if}
 
 	{#if renderedHtml}
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
