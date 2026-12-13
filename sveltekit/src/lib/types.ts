@@ -326,13 +326,12 @@ export type ImageManifest = Record<string, ImageManifestEntry>;
 
 export interface HomeBundle {
   posts: Post[];
-  thoughts: Thought[];
-  portfolio: PortfolioItem[];
-  gallery: GalleryItem[];
-  config: SiteConfig;
-  profile?: {
-    avatar?: string;
-  };
+  thoughts?: Thought[];
+  portfolio?: PortfolioItem[];
+  gallery?: GalleryItem[];
+  config?: SiteConfig;
+  profile?: Page | null;
+  imageManifest?: ImageManifest;
 }
 
 export interface SearchResult {

@@ -6,12 +6,12 @@
 	import { carryChip, type ChipLift } from './chips';
 	import { watchIdle } from './idle';
 	import Stage from './Stage.svelte';
-	import Thought from './Thought.svelte';
-	import SmartSearch from './SmartSearch.svelte';
-	import { semantic } from './semantic.svelte';
-	import { createSounds } from './sounds';
+	import type { createSounds } from './sounds';
 	import { clampPoint, glide, ground, jump, type Point } from './flight';
 	import { findPerch, foot, perchPoint, perchSize, tiltOnLanding, type Perch } from './perches';
+
+	type ThoughtComponent = typeof import('./Thought.svelte').default;
+	type SmartSearchComponent = typeof import('./SmartSearch.svelte').default;
 
 	let { nav, openSearch, setTheme, blocked, searching }: {
 		setTheme: (mode: 'dark' | 'light') => void;
@@ -20,7 +20,38 @@
 		blocked: boolean;
 		searching: boolean;
 	} = $props();
-	let smart = $state<SmartSearch>();
+	let ThoughtComp = $state.raw<ThoughtComponent>();
+	let SmartComp = $state.raw<SmartSearchComponent>();
+	let smart = $state<{ show: () => void }>();
+	let smartPendingShow = false;
+	let smartBusy = $state(false);
+	let thoughtLoading: Promise<void> | undefined;
+	let smartLoading: Promise<void> | undefined;
+	function loadThought() {
+		if (ThoughtComp || thoughtLoading) return;
+		thoughtLoading = import('./Thought.svelte')
+			.then((mod) => { ThoughtComp = mod.default; })
+			.finally(() => { thoughtLoading = undefined; });
+	}
+	function openSmart() {
+		dismiss();
+		if (smart) {
+			smart.show();
+			return;
+		}
+		smartPendingShow = true;
+		if (!SmartComp && !smartLoading) {
+			smartLoading = import('./SmartSearch.svelte')
+				.then((mod) => { SmartComp = mod.default; })
+				.finally(() => { smartLoading = undefined; });
+		}
+	}
+	$effect(() => {
+		if (smart && smartPendingShow) {
+			smartPendingShow = false;
+			smart.show();
+		}
+	});
 	let owl = $state<HTMLButtonElement>();
 	let searchSide = $state(1);
 	let hop = $state<'arriving' | 'returning' | 'settled'>('settled');
@@ -123,17 +154,32 @@
 		const fade = setTimeout(() => {
 			if (!document.activeElement?.matches('.invitation')) invitation = false;
 		}, 4800);
-		// Defer the 3D bundle until the page has painted. Data savers opt in by tapping.
+		// Defer the 3D bundle until the visitor interacts or the initial quiet window settles.
+		// Data savers opt in explicitly by tapping Aksa.
 		const connection = (navigator as Navigator & { connection?: { saveData: boolean } }).connection;
-		const timer = setTimeout(() => {
+		let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+		const wakeEvents = ['pointerdown', 'pointermove', 'keydown', 'scroll'] as const;
+		const clearWake = () => {
+			if (wakeTimer !== undefined) {
+				clearTimeout(wakeTimer);
+				wakeTimer = undefined;
+			}
+			for (const name of wakeEvents) window.removeEventListener(name, wakeUp, true);
+		};
+		function wakeUp() {
+			clearWake();
 			if (document.hidden) return;
 			if (!connection?.saveData) awake = true;
 			if (!positioning && !flying) travel();
-		}, 1400);
+		}
+		for (const name of wakeEvents) {
+			window.addEventListener(name, wakeUp, { passive: true, capture: true, once: true });
+		}
+		wakeTimer = setTimeout(wakeUp, 5800);
 		return () => {
 			clearTimeout(fade);
 			clearTimeout(keyTimer);
-			clearTimeout(timer);
+			clearWake();
 			clearTimeout(scrollTimer);
 			cancelAnimationFrame(followFrame);
 			stopFlight();
@@ -189,6 +235,7 @@
 	async function toggleSound() {
 		if (sounds) return mute();
 		try {
+			const { createSounds } = await import('./sounds');
 			const audio = createSounds();
 			sounds = audio;
 			await audio.enable();
@@ -219,6 +266,7 @@
 		}
 		invitation = false;
 		awake = true;
+		loadThought();
 		stopFlight();
 		mood = 'Listening';
 		asking = true;
@@ -242,7 +290,7 @@
 		return watchIdle(value => idleForm = value);
 	});
 	$effect(() => {
-		if (semantic.loading || semantic.notice || !ready || inactive || blocked || still || asking || flying || landing || mood !== 'Idle' || resting) return;
+		if (smartBusy || !ready || inactive || blocked || still || asking || flying || landing || mood !== 'Idle' || resting) return;
 		let timer: ReturnType<typeof setTimeout>;
 		let turns = 0;
 		function schedule() {
@@ -492,7 +540,7 @@
 	<button bind:this={owl} class="aksa-launch" data-perch={target?.kind} data-form={pose.form} data-mood={pose.mood} class:searching class:returning={hop === 'returning'} style:--search-side={searchSide} class:bookmark={form === 'Bookmark'} class:blocked class:flying class:perched={!!target && !searching} class:grounded={!target && !positioning && !searching && form === 'Full'} class:sleeping={beat === 'sleep'} class:peeking={beat === 'peek'} style:--side={peekSide} style:--foot={`${foot}px`} style:--perch-size={`${perchSize}px`} tabindex={tabIndex} aria-hidden={blocked || inactive || searching}
 		aria-label="Ask Aksa" aria-expanded={asking} title="Ask Aksa · drag or use arrow keys to move"
 		style:left={position && `${position.x}px`} style:top={position && `${position.y}px`}
-		onpointerenter={react} onpointerdown={start} onpointermove={move} onlostpointercapture={() => { drag = undefined; settlePosition(); }}
+		onpointerenter={(event) => { loadThought(); react(event); }} onfocus={loadThought} onpointerdown={start} onpointermove={move} onlostpointercapture={() => { drag = undefined; settlePosition(); }}
 		onkeydown={key} onclick={event => { if (!moved || event.detail === 0) ask(); }}>
 		<svg class="portrait" class:revealed={ready} class:morph={reveal} aria-hidden="true" viewBox="0 0 64 64">
 			<defs><linearGradient id="aksa-plume" x2=".3" y2="1"><stop stop-color="white"/><stop offset=".32" stop-color="var(--accent)"/><stop offset="1" stop-color="#102339"/></linearGradient></defs>
@@ -520,14 +568,14 @@
 			</svg>
 		{/if}
 	</button>
-	{#if owl}
-		<SmartSearch bind:this={smart} {owl} {position} hidden={blocked || inactive || flying || browsing || asking || positioning} />
+	{#if owl && SmartComp}
+		<SmartComp bind:this={smart} {owl} {position} hidden={blocked || inactive || flying || browsing || asking || positioning} onStatusChange={(active) => (smartBusy = active)} />
 	{/if}
 	{#if owl && !blocked && !inactive && !flying && !searching}
-		{#if asking}
-			<Thought {owl} {nav} {setTheme} {dismiss} {openSearch} smarter={() => { dismiss(); smart?.show(); }} guide={node => travel(false, node)}
+		{#if asking && ThoughtComp}
+			<ThoughtComp {owl} {nav} {setTheme} {dismiss} {openSearch} smarter={openSmart} guide={node => travel(false, node)}
 				bind:mood {quiet} {toggleQuiet} sound={!!sounds} {toggleSound} />
-		{:else if invitation && !semantic.loading && !semantic.notice && !resting && position && position.x > 210}
+		{:else if invitation && !smartBusy && !resting && position && position.x > 210}
 			<button class="invitation" onclick={ask} onblur={() => invitation = false} style:left={`${position.x}px`} style:top={`${position.y}px`}>Can I help you find something?</button>
 		{/if}
 	{/if}

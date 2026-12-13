@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../gallery-route.css';
 	import { onMount } from 'svelte';
 	import { containDialog, popupMotion } from '$lib/popup-motion';
 	import { afterNavigate, goto } from '$app/navigation';

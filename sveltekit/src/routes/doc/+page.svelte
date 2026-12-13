@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../article-route.css';
 	let { data }: { data: { docs?: Array<{ title: string; slug: string; summary?: string; icon?: string; status?: string }>; config?: { hero_title?: string } } } = $props();
 	const docs = $derived(data.docs ?? []);
 	const config = $derived(data.config);
