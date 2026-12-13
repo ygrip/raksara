@@ -12,6 +12,7 @@
 	import { taxonomyHref } from '$lib/taxonomy.js';
 	import { registerReader } from '$lib/reading-mode';
 	import { readingFocus } from '$lib/actions/reading-focus';
+	import PathBreadcrumb from '$lib/components/PathBreadcrumb.svelte';
 
 	type ChapterNav = { title: string; href: string };
 
@@ -58,44 +59,13 @@
 	const chapterPrevNav = $derived(manualPreviousPage ?? (prevChapter ? { title: prevChapter.title, href: `/blog/post/${prevChapter.slug}` } : null));
 	const chapterNextNav = $derived(manualNextPage ?? (nextChapter ? { title: nextChapter.title, href: `/blog/post/${nextChapter.slug}` } : null));
 	const breadcrumbs = $derived((post?.slug ?? '').split('/').filter(Boolean));
-	const breadcrumbParent = $derived(
-		breadcrumbs.length > 1
-			? {
-				title: humanize(breadcrumbs[breadcrumbs.length - 2]),
-				href: `/blog/dir/${breadcrumbs.slice(0, -1).join('/')}`,
-			}
-			: null
-	);
-	const breadcrumbUp = $derived(
-		breadcrumbs.length > 2
-			? {
-				title: '../',
-				href: `/blog/dir/${breadcrumbs.slice(0, -2).join('/')}`,
-			}
-			: null
-	);
-	const compactBreadcrumbs = $derived.by(() => {
-		const current = { title: post?.title ?? '', href: null as string | null, current: true };
-		if (!breadcrumbParent && !breadcrumbUp) {
-			return [{ title: 'Blog', href: '/blog', current: false }, current];
-		}
-		if (breadcrumbParent && breadcrumbUp) {
-			return [
-				{ title: breadcrumbUp.title, href: breadcrumbUp.href, current: false },
-				{ title: breadcrumbParent.title, href: breadcrumbParent.href, current: false },
-				current,
-			];
-		}
-		if (breadcrumbParent) {
-			return [
-				{ title: 'Blog', href: '/blog', current: false },
-				{ title: breadcrumbParent.title, href: breadcrumbParent.href, current: false },
-				current,
-			];
-		}
-		return [{ title: 'Blog', href: '/blog', current: false }, current];
-	});
-	const compactIsDeep = $derived(!!breadcrumbUp && !!breadcrumbParent);
+	const parentCrumbs = $derived([
+		{ title: 'Blog', href: '/blog' },
+		...breadcrumbs.slice(0, -1).map((part, index) => ({
+			title: humanize(part),
+			href: `/blog/dir/${breadcrumbs.slice(0, index + 1).join('/')}`,
+		})),
+	]);
 
 	// SEO/Giscus
 	const giscusConfig = $derived(config ? getGiscusConfig(config) : null);
@@ -218,23 +188,7 @@
 >
 	<!-- BL-009 / BL-010: top bar with reading mode + comic mode toggles -->
 	<div class="article-top-bar">
-		<nav class="breadcrumbs post-breadcrumbs" aria-label="Breadcrumb">
-			{#if compactIsDeep}
-				<a href={compactBreadcrumbs[0]?.href ?? '/blog'} class="breadcrumb-up">{compactBreadcrumbs[0]?.title ?? '../'}</a>
-				<a href={compactBreadcrumbs[1]?.href ?? '/blog'}>{compactBreadcrumbs[1]?.title ?? ''}</a>
-				<span class="breadcrumb-sep">/</span>
-				<span class="breadcrumb-current">{compactBreadcrumbs[2]?.title ?? post?.title ?? ''}</span>
-			{:else}
-				{#each compactBreadcrumbs as crumb, idx}
-					{#if idx > 0}<span class="breadcrumb-sep">/</span>{/if}
-					{#if crumb.current}
-						<span class="breadcrumb-current">{crumb.title}</span>
-					{:else if crumb.href}
-						<a href={crumb.href} class:breadcrumb-up={crumb.title === '../'}>{crumb.title}</a>
-					{/if}
-				{/each}
-			{/if}
-		</nav>
+		<PathBreadcrumb parents={parentCrumbs} title={post?.title ?? ''} />
 		<div class="article-actions">
 			{#if isComic}
 				<button onclick={toggleComicMode} class="reading-mode-btn comic-mode-btn">
@@ -342,6 +296,8 @@
 <ContentFooter author={config?.author} logo={config?.logo} />
 
 <style>
+	:global(#app) .post-nav-link { border-radius: 30px 16px 16px 30px; }
+	:global(#app) .post-nav-link.next { border-radius: 16px 30px 30px 16px; }
 	.poem-layout :global(.article-body p) {
 		text-align: center;
 		font-style: italic;
@@ -355,19 +311,6 @@
 		display: flex;
 		gap: 8px;
 		align-items: center;
-	}
-	.post-breadcrumbs {
-		min-width: 0;
-		flex: 1;
-		margin: 0;
-	}
-	.post-breadcrumbs .breadcrumb-up {
-		font-family: var(--font-mono);
-	}
-	.post-breadcrumbs .breadcrumb-current {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	@media (max-width: 640px) {
 		.article-actions {

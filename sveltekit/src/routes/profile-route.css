@@ -1,4 +1,7 @@
 /* Route-only styles for /profile/. */
+/* The component's own unlayered z-index must stay between overlay (3) and card (6). */
+#app .profile-hero > .fireflies-layer { z-index: 4; }
+
 @layer raksara-base {
 /* ── Profile hero (critical: prevents CLS before route styles load) ──────── */
 /* Without this, .profile-hero renders as a default block and the avatar img
@@ -475,13 +478,6 @@
 }
 
 
-/* Render the existing Fireflies.svelte layer over the profile cover,
-   beneath the identity card and share controls. Hero overflow clips the
-   worker canvas and DOM fallback to the image, not the rest of the page. */
-#app .profile-hero > .fireflies-layer {
-    z-index: 4;
-}
-
 .profile-hero-share {
     top: 28px;
     z-index: 8;
@@ -753,8 +749,8 @@
 }
 
 @keyframes profileCardIn {
-    from { opacity: 0; transform: translate(-50%, 54%) scale(0.97); }
-    to { opacity: 1; transform: translate(-50%, 50%) scale(1); }
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to { opacity: 1; transform: none; }
 }
 
 @keyframes profileAvatarFloat {

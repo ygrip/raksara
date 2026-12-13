@@ -40,7 +40,7 @@
 
 <article bind:this={articleEl}>
 	<div class="article-top-bar">
-		<a href="/doc" class="back-link">
+		<a href="/documentation/" class="back-link">
 			<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 			Back to Doc
 		</a>
@@ -90,3 +90,10 @@
 {/if}
 
 <ContentFooter author={config?.author} logo={config?.logo} />
+
+<style>
+	:global(#app) .back-link { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; }
+	:global(#app) .back-link:focus-visible { outline: 2px solid var(--hg-accent-text, var(--accent)); outline-offset: 3px; }
+	:global(#app) .post-nav-link { border-radius: 30px 16px 16px 30px; }
+	:global(#app) .post-nav-link.next { border-radius: 16px 30px 30px 16px; }
+</style>

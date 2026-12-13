@@ -202,17 +202,17 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   mask-size: 60px 60px;
 }
 /* Two reliefs from the same drawing, with opposing orientations. */
-#app .home-hero-content::before, #app .home-hero-content::after,
-#app .profile-card::before, #sidebar::before {
+#app :is(.home-hero-content, .gallery-album)::before,
+#app :is(.home-hero-content, .gallery-album)::after, #sidebar::before {
   content: ''; position: absolute; inset: 5px auto auto 5px; pointer-events: none;
   width: var(--scroll-width, 116px); height: auto; aspect-ratio: 222 / 92;
   background: var(--hg-scroll) center / contain no-repeat;
   transform: none; filter: drop-shadow(0 1px 1px #29150466);
 }
-#app .home-hero-content::after, #sidebar::before {
+#app :is(.home-hero-content, .gallery-album)::after, #sidebar::before {
   inset: auto 5px 5px auto; transform: rotate(180deg);
 }
-#app .home-hero-content::before, #app .home-hero-content::after { z-index: -1; }
+#app :is(.home-hero-content, .gallery-album)::before, #app :is(.home-hero-content, .gallery-album)::after { z-index: -1; }
 #app .home-section-header::after, #app .content-footer::before, #app .home-btn-primary::after {
   background: var(--hg-metal); pointer-events: none; mask-repeat: no-repeat;
 }
@@ -352,6 +352,42 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   -webkit-backdrop-filter: var(--hg-frost-blur);
   box-shadow: var(--card-shadow), var(--hg-rim);
   transition: border-color .25s var(--hg-ease), box-shadow .25s var(--hg-ease), transform .25s var(--hg-ease);
+}
+/* Project cards share their silhouette and etched finish across both lists. */
+#app .portfolio-card {
+  border-radius: 12px 56px 12px 36px;
+  isolation: isolate;
+  padding: clamp(22px, 3vw, 38px);
+}
+#app .portfolio-card::after {
+  width: min(54%, 320px); height: min(85%, 220px);
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass) 8%, transparent 73%);
+  mask-size: 62px 62px; opacity: calc(var(--hg-etch) + .18);
+  border-radius: 0 0 12px;
+}
+#app .portfolio-card .portfolio-card-title {
+  padding: 0 12px 0 0; border: none; margin-block: 4px 14px;
+  font: 600 clamp(30px, 3vw, 44px)/1.08 var(--hg-display); overflow-wrap: anywhere;
+}
+#app .portfolio-card .portfolio-card-summary { max-width: 66ch; }
+#app .portfolio-card .portfolio-card-tags { gap: 7px; }
+#app .portfolio-card .portfolio-card-tags .tag {
+  border-radius: 999px; border: 1px solid var(--hg-line); background: var(--hg-tint);
+  text-transform: none; letter-spacing: .02em; color: var(--text-secondary); overflow-wrap: anywhere;
+}
+#app .portfolio-card .portfolio-card-links a {
+  min-height: 44px; border-radius: 999px; padding-inline: 20px;
+}
+#app .portfolio-card .status-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  border-radius: 999px; padding: 5px 12px; letter-spacing: .07em;
+}
+#app .portfolio-card .status-chip::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+}
+@media (max-width: 768px) {
+  #app .portfolio-card { border-radius: 10px 38px 10px 26px; padding: 22px 18px; }
+  #app .portfolio-card .portfolio-card-links a { padding-inline: 14px; }
 }
 #app .home-link-item::after { display: none; }
 /* Link directories pair editorial headings with compact, readable navigation. */
@@ -686,10 +722,10 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .status-chip { color: var(--status-ink); border-color: color-mix(in srgb, var(--status-ink) 40%, transparent); background: color-mix(in srgb, var(--status-ink) 12%, var(--bg-card)); }
 #app .status-draft { --status-ink: #b8c3d1; }
 #app .status-ongoing { --status-ink: #f5c064; }
-#app .status-completed { --status-ink: #69d6af; }
+#app .status-active, #app .status-completed { --status-ink: #69d6af; }
 :root[data-theme='light'] #app .status-draft { --status-ink: #475569; }
 :root[data-theme='light'] #app .status-ongoing { --status-ink: #854d0e; }
-:root[data-theme='light'] #app .status-completed { --status-ink: #166534; }
+:root[data-theme='light'] #app :is(.status-active, .status-completed) { --status-ink: #166534; }
 
 /* Taxonomy and folders: stable ink on an opaque surface, never white on arbitrary accent. */
 #app :is(.blog-dir-chip, .tag, .post-card-category) {
@@ -825,7 +861,12 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   box-shadow: var(--card-shadow), var(--hg-rim);
   isolation: isolate;
 }
-#app .home-hero-content .folio-rule {
+#app :is(.gallery-album, .profile-card) {
+  --frame-inset: 15px;
+  --scroll-width: clamp(140px, 15vw, 208px);
+}
+#app .profile-card::before,
+#app :is(.home-hero-content, .gallery-album) .folio-rule {
   position: absolute; inset: var(--frame-inset); z-index: -2; pointer-events: none;
   border: 1px solid var(--hg-rule); border-radius: calc(var(--hg-radius) - 10px);
   outline: 1px solid var(--hg-rule); outline-offset: 4px;
@@ -985,27 +1026,65 @@ body:not(.reading-mode) #app .article-body::after {
 #app .content-footer :is(.content-footer-grid, .content-footer-glow) { display: none; }
 /* Profile card: theme glass over the cover, theme ink (the old white-on-image text
    vanished on the light glass). Carved corners tl/br like the other frames. */
+/* Let the padded full-bleed cover center its contents on the reading rail.
+   The card stays in flow so optional fields and zoom can increase its height. */
+#app .profile-hero {
+  height: auto;
+  min-height: 560px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding-block: 88px;
+}
+#app .profile-hero-content {
+  position: relative; inset: auto; transform: none;
+  width: min(64rem, calc(100% - 64px)); margin-inline: auto; padding: 0;
+}
+#app .profile-hero-share { display: none; }
 #app .profile-card {
-  width: min(100%, 860px); min-height: 0;
-  gap: clamp(20px, 3vw, 36px); padding: clamp(22px, 3vw, 32px) clamp(22px, 3.4vw, 40px);
-  border: 1px solid var(--raksara-edge-border); border-radius: var(--hg-radius);
-  background: var(--bg-glass-heavy);
-  /* Do not re-blur the animated cover on every GPU frame. */
+  position: relative; isolation: isolate;
+  width: 100%; min-height: 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: clamp(36px, 5vw, 76px); padding: 88px clamp(46px, 6vw, 90px);
+  border: 1px solid var(--raksara-edge-border); border-radius: calc(var(--hg-radius) + 6px);
+  background: var(--hg-scroll) 5px 5px / var(--scroll-width) auto no-repeat, var(--bg-glass-heavy);
   backdrop-filter: none; -webkit-backdrop-filter: none;
   box-shadow: var(--card-shadow-hover), var(--hg-rim);
 }
-#app .profile-card::before { --scroll-width: 88px; }
+#app .profile-card::before {
+  content: ''; transform: rotate(180deg);
+  background: var(--hg-scroll) left top / var(--scroll-width) auto no-repeat;
+}
+#app .profile-card .profile-card-share {
+  display: flex; position: absolute; top: 30px; right: 32px; z-index: 2;
+}
+#app .profile-card .share-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: auto; min-height: 44px; padding: 8px 16px; border-radius: 999px;
+  background: var(--hg-gloss), var(--hg-surface); color: var(--hg-accent-text);
+  border: 1px solid var(--hg-line); box-shadow: var(--hg-rim);
+  backdrop-filter: none;
+}
+#app .profile-card .share-btn:hover { border-color: currentColor; }
 #app .profile-card > :not(.profile-card-share) { position: relative; z-index: 1; }
-#app .profile-info h1 { color: var(--text-primary); font-size: clamp(34px, 4.2vw, 50px); line-height: 1; letter-spacing: -.01em; text-shadow: none; }
+#app .profile-card:not(:has(.profile-avatar-wrap)) { grid-template-columns: minmax(0, 1fr); }
+#app .profile-avatar-wrap, #app .profile-avatar {
+  width: clamp(160px, 16vw, 226px); height: auto; aspect-ratio: 1;
+}
+#app .profile-info { display: flex; flex-direction: column; min-width: 0; }
+#app .profile-info h1 {
+  color: var(--text-primary); font-size: clamp(44px, 5.4vw, 76px); line-height: 1;
+  letter-spacing: -.025em; text-shadow: none; text-wrap: balance; overflow-wrap: anywhere;
+}
 #app .profile-role {
-  margin-top: 10px; color: var(--hg-accent-text); text-shadow: none;
+  order: -1; margin: 0 0 14px; color: var(--hg-accent-text); text-shadow: none;
   font-size: 12px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase;
 }
-#app .profile-links { margin-top: 18px; gap: 8px; }
+#app .profile-links { margin-top: 24px; gap: 10px; flex-wrap: wrap; }
 #app .profile-links a {
   min-height: 44px; padding: 0 14px; border-radius: 999px;
   color: var(--text-primary); text-shadow: none; font-size: 13px; font-weight: 600;
-  border: 1px solid var(--hg-line); background: var(--hg-tint); box-shadow: none;
+  border: 1px solid var(--hg-line); background: var(--hg-tint); box-shadow: var(--hg-rim);
   /* Nested backdrop filters and hover transforms flicker inside a 3D card. */
   backdrop-filter: none; -webkit-backdrop-filter: none; backface-visibility: hidden;
   transform: none; transition: border-color .25s var(--hg-ease);
@@ -1069,31 +1148,52 @@ body:not(.reading-mode) #app .article-body::after {
   #app .profile-avatar-wrap.loaded .profile-avatar { animation: profileAvatarBreath 4s ease-in-out infinite; }
 }
 
-/* Profile facts: one glass strip, label over value, hairline dividers; no nested pills. */
+/* Opposing leaf shapes echo the kawung on the portfolio without assigning
+   icons or colours to particular metadata keys. */
 #app .profile-metadata {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 0; margin: 28px 0 32px; padding: 6px;
-  border: 1px solid var(--raksara-edge-border); border-radius: var(--hg-radius-card);
-  background: var(--raksara-glass-strong); box-shadow: var(--card-shadow);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 12px; margin: 32px 0; padding: 0;
+  border: 0; background: none; box-shadow: none; backdrop-filter: none;
 }
 #app .profile-meta-chip {
-  min-height: 0; gap: 6px; align-content: start; padding: 14px 18px;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 1.4;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; align-content: center; justify-content: stretch; gap: 8px;
+  padding: 22px 18px; min-width: 0; min-height: 112px; overflow-wrap: anywhere;
+  border: 1px solid var(--hg-rule); border-radius: 34px 10px;
+  background: var(--hg-sheen), var(--raksara-glass-strong); box-shadow: var(--card-shadow), var(--hg-rim);
+  color: var(--text-primary); font-size: 15px; font-weight: 600; line-height: 1.45;
 }
-#app .profile-meta-chip + .profile-meta-chip { box-shadow: inset 1px 0 0 var(--hg-line-soft); }
+#app .profile-meta-chip:nth-child(even) { border-radius: 10px 34px; }
+#app .profile-meta-chip::before {
+  content: ''; position: absolute; inset: auto 0 0 auto; width: 70px; height: 58px;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 75%);
+  mask: var(--hg-kawung) right bottom / 46px repeat; opacity: var(--hg-etch); z-index: -1;
+}
 #app .profile-meta-chip .meta-label {
   color: var(--hg-accent-text); font-family: var(--font-sans);
-  font-size: 10.5px; font-weight: 700; letter-spacing: .16em;
+  font-size: 11px; font-weight: 700; letter-spacing: .14em;
 }
-#app .profile-meta-chip.has-link::after { top: 14px; right: 16px; color: var(--hg-accent-text); }
-#app .profile-meta-chip.has-link:hover { transform: none; background: var(--hg-tint); box-shadow: none; }
+#app .profile-meta-chip.has-link .meta-label { padding-right: 20px; }
+#app .profile-meta-chip.has-link::after { top: 16px; right: 18px; color: var(--hg-accent-text); }
+#app .profile-meta-chip.has-link:hover { transform: none; border-color: var(--hg-accent-text); }
 @media (max-width: 768px) {
-  #app .profile-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #app .profile-meta-chip + .profile-meta-chip { box-shadow: none; }
-  #app .profile-meta-chip:nth-child(n + 3) { box-shadow: inset 0 1px 0 var(--hg-line-soft); }
-  #app .profile-meta-chip:nth-child(even) { box-shadow: inset 1px 0 0 var(--hg-line-soft); }
-  #app .profile-meta-chip:nth-child(even):nth-child(n + 3) { box-shadow: inset 1px 0 0 var(--hg-line-soft), inset 0 1px 0 var(--hg-line-soft); }
+  #app :is(.profile-card, .gallery-album) { --scroll-width: 108px; --frame-inset: 11px; }
+  #app .profile-hero { padding-block: 52px; min-height: 0; }
+  #app .profile-hero-content { width: calc(100% - 32px); }
+  #app .profile-card {
+    grid-template-columns: minmax(0, 1fr); justify-items: center;
+    padding: 76px 28px 58px; gap: 34px; text-align: center;
+  }
+  #app .profile-avatar-wrap, #app .profile-avatar { width: clamp(110px, 32vw, 158px); }
+  #app .profile-info { width: 100%; }
+  #app .profile-info h1 { font-size: clamp(32px, 10vw, 56px); }
+  #app .profile-role { font-size: 11px; }
+  #app .profile-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app .profile-links a { justify-content: center; padding-inline: 6px; }
+  #app .profile-links a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #app .profile-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #app .profile-meta-chip { padding: 18px 14px; font-size: 14px; }
+  #app .profile-meta-chip:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 86px; }
 }
 .search-overlay-content { border: 1px solid var(--raksara-edge-border); border-radius: var(--hg-radius); }
 ::selection { background: color-mix(in oklab, var(--accent) 40%, transparent); color: var(--text-primary); }
@@ -1114,7 +1214,8 @@ body:not(.reading-mode) #app .article-body::after {
   #app .home-section-header h2 { width: 100%; font-size: clamp(27px, 8vw, 34px); }
   #app .home-section-header > a { max-width: 100%; min-height: 44px; white-space: normal; }
   #app .profile-card .profile-card-share.profile-share-mobile { position: absolute; top: 16px; right: 16px; z-index: 8; }
-  #app .profile-card-share .share-btn { width: 44px; height: 44px; min-height: 44px; }
+  #app .profile-card .share-btn { width: 44px; height: 44px; padding: 0; }
+  #app .profile-card .share-btn span { display: none; }
   #app .article-body .thought-bubble { padding: 28px 22px 22px; }
   #app .content-footer { flex-wrap: wrap; gap: 20px; padding-inline: 20px; }
   #app .content-footer-links { flex-wrap: wrap; }

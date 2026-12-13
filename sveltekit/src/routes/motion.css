@@ -321,7 +321,7 @@ html.is-reading body.reading-mode #app .article-top-bar .article-actions {
         }
 
         .home-section :is(.post-list .post-card, .portfolio-grid .portfolio-card,
-                          .home-info-card, .home-link-item, .thought-card, .gallery-window),
+                          .home-info-card, .home-link-item, .thought-card, .gallery-album),
         .profile-metadata,
         .profile-skills-panel {
             animation: rk-card-in linear both;

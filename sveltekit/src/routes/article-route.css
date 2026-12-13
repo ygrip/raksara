@@ -216,7 +216,16 @@
 
 /* ── Documentation Section ────────────────────────────── */
 
+#app .docs-section .home-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
 .docs-section {
+    min-width: 0;
+    margin-inline: auto;
     margin-top: 56px;
 }
 

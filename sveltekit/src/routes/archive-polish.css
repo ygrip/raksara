@@ -1,0 +1,93 @@
+/* Archive controls share a single aligned search/sort frame. */
+#app .dir-controls {
+  align-items: stretch;
+}
+
+#app .dir-search-wrap,
+#app .dir-sort-wrap {
+  min-height: 50px;
+}
+
+#app .dir-search-input,
+#app .dir-sort-select {
+  font-size: 16px;
+}
+
+#app .dir-search-input {
+  min-height: 50px;
+}
+
+#app .dir-sort-wrap {
+  padding-inline: 16px;
+}
+
+#app .dir-sort-select {
+  min-height: 48px;
+  background: transparent;
+  padding-inline-start: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 460px) {
+  #app .dir-search-wrap,
+  #app .dir-sort-wrap {
+    flex: 1 1 100%;
+  }
+}
+
+/* The kawung relief belongs to the card, behind both image and details. */
+#app .gallery-list .gallery-card {
+  position: relative;
+  isolation: isolate;
+  padding: 14px;
+  border: 1px solid var(--hg-rule);
+  border-radius: 16px 42px 16px 36px;
+}
+#app .gallery-list .gallery-card::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 76%;
+  height: 53%;
+  border: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 70%);
+  mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  opacity: .48;
+}
+
+#app .gallery-list .gallery-card .gallery-card-img > img { object-fit: contain; }
+#app .gallery-list .gallery-card .gallery-card-img {
+  border-radius: 8px 28px 8px 8px;
+  padding: 0;
+  border: 0;
+}
+
+#app .gallery-list .gallery-card-img:focus-visible {
+  outline: 3px solid var(--hg-accent-text, var(--accent));
+  outline-offset: -3px;
+}
+
+#app .gallery-list .gallery-card-header .share-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#app .archive-reset {
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 0 18px;
+  border: 1px solid var(--hg-rule);
+  border-radius: 999px;
+  background: var(--hg-glass-fill, var(--bg-card));
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+#app .archive-reset:focus-visible {
+  outline: 2px solid var(--hg-accent-text, var(--accent));
+  outline-offset: 3px;
+}
