@@ -63,8 +63,8 @@
   --card-shadow-hover: 0 1px 0 rgb(255 255 255 / .06) inset, 0 12px 26px -12px rgb(3 10 8 / .48), 0 0 0 1px var(--hg-line);
   /* Readable accent for text and icons on dark glass. */
   --hg-accent-text: color-mix(in oklab, var(--accent) 55%, #fff);
-  --hg-code-bg: #0d1117;
-  --hg-code-ink: #e6edf3;
+  --hg-code-bg: #101716;
+  --hg-code-ink: #f3ece0;
   --hg-surface: #25312d;
   --hg-panel-tint: 22%;
   --hg-etch: .46;
@@ -77,17 +77,17 @@
   --hg-frost-blur: none;
   --hg-sheen: linear-gradient(135deg, rgb(255 255 255 / .085) 0%, rgb(255 255 255 / .02) 34%, transparent 58%, rgb(255 255 255 / .03) 100%);
   --hg-rim: inset 0 1px 0 rgb(255 255 255 / .13), inset 0 0 0 1px rgb(255 255 255 / .025), inset 0 -1px 0 rgb(0 0 0 / .22);
-  --hg-scrim: rgb(8 9 12 / .46);
-  --hg-search-scrim: rgb(8 9 12 / .8);
-  --hg-lightbox-scrim: rgb(8 9 12 / .68);
+  --hg-scrim: rgb(8 12 11 / .5);
+  --hg-search-scrim: rgb(8 12 11 / .8);
+  --hg-lightbox-scrim: rgb(8 12 11 / .68);
   --hg-modal-shadow: 0 32px 90px -24px rgb(0 0 0 / .7), 0 0 90px -30px color-mix(in oklab, var(--accent) 45%, transparent);
-  /* Component glass: painted (no backdrop blur) so embedded components stay cheap on long articles. */
-  --hg-comp-fill: linear-gradient(180deg, rgb(255 255 255 / .045), rgb(255 255 255 / .012)), rgb(30 32 38 / .58);
+  /* Component glass: painted smoked teal-slate (no backdrop blur) matching Pusaka paper. */
+  --hg-comp-fill: linear-gradient(180deg, rgb(255 255 255 / .045), rgb(255 255 255 / .012)), rgb(30 41 38 / .72);
   --hg-gloss: linear-gradient(180deg, rgb(255 255 255 / .2) 0%, rgb(255 255 255 / .06) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / .04) 100%);
-  --hg-gloss-rim: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 -1px 1px rgb(0 0 0 / .32);
-  --hg-head-fill: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .015)), color-mix(in oklab, var(--accent) 9%, rgb(30 32 38 / .9));
+  --hg-gloss-rim: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -1px 1px rgb(0 0 0 / .32);
+  --hg-head-fill: linear-gradient(180deg, rgb(255 255 255 / .065), rgb(255 255 255 / .015)), color-mix(in oklab, var(--accent) 10%, rgb(28 38 35 / .94));
   /* Counters: accent-tinted glossy pill; pale accent-tinted ink keeps >= 4.5:1 on every accent. */
-  --hg-count-fill: linear-gradient(180deg, color-mix(in oklab, var(--accent) 34%, #2a2c32), color-mix(in oklab, var(--accent) 16%, #16171b));
+  --hg-count-fill: linear-gradient(180deg, color-mix(in oklab, var(--accent) 34%, #2a3833), color-mix(in oklab, var(--accent) 16%, #18221f));
   --hg-count-ink: color-mix(in oklab, var(--hg-accent-text) 35%, #fff);
   --hg-count-edge: color-mix(in oklab, var(--accent) 55%, rgb(255 255 255 / .12));
   --hg-count-glow: 0 3px 10px -4px color-mix(in oklab, var(--accent) 70%, transparent);
@@ -110,8 +110,8 @@
   --hg-accent-text: color-mix(in oklab, var(--accent) 72%, #000);
   --hg-lo: color-mix(in oklab, var(--accent) 72%, #1c0f03);
   --hg-metal: linear-gradient(135deg, color-mix(in oklab, var(--accent) 70%, #fff) 0%, var(--accent) 40%, var(--hg-lo) 100%);
-  --hg-code-bg: #ffffff;
-  --hg-code-ink: #24292f;
+  --hg-code-bg: #fffaf0;
+  --hg-code-ink: #302419;
   --hg-surface: #fff9ed;
   --hg-panel-tint: 14%;
   --hg-etch: .36;
@@ -131,10 +131,10 @@
   --hg-search-scrim: rgb(246 242 234 / .84);
   --hg-lightbox-scrim: rgb(244 240 232 / .66);
   --hg-modal-shadow: 0 32px 80px -28px rgb(70 50 25 / .4), 0 0 90px -30px color-mix(in oklab, var(--accent) 40%, transparent);
-  --hg-comp-fill: linear-gradient(180deg, rgb(255 255 255 / .9), rgb(255 255 255 / .52)), rgb(255 252 246 / .6);
+  --hg-comp-fill: linear-gradient(180deg, rgb(255 255 255 / .82), rgb(255 247 229 / .58)), rgb(255 247 229 / .76);
   --hg-gloss: linear-gradient(180deg, rgb(255 255 255 / .95) 0%, rgb(255 255 255 / .4) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / .2) 100%);
   --hg-gloss-rim: inset 0 1px 0 #fff, inset 0 -1px 1px color-mix(in oklab, var(--accent) 28%, transparent);
-  --hg-head-fill: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 255 255 / .4)), color-mix(in oklab, var(--accent) 12%, #fffaf2);
+  --hg-head-fill: linear-gradient(180deg, rgb(255 255 255 / .88), rgb(255 247 229 / .44)), color-mix(in oklab, var(--accent) 11%, #fff7e5);
   --hg-count-fill: linear-gradient(180deg, color-mix(in oklab, var(--accent) 16%, #fff), color-mix(in oklab, var(--accent) 36%, #fff4e2));
   --hg-count-ink: color-mix(in oklab, var(--hg-accent-text) 82%, #000);
   --hg-count-edge: color-mix(in oklab, var(--accent) 50%, transparent);
@@ -1284,6 +1284,60 @@ body:not(.reading-mode) #app .article-body::after {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 6px 18px -6px rgb(0 0 0 / .5);
   font-family: var(--font-sans); font-variant-numeric: tabular-nums;
 }
+
+/* ── Pusaka polish: empty states, directory controls, search results & footer ── */
+#app .empty-state {
+  padding: 36px 24px; border: 1px solid var(--hg-rule); border-radius: var(--hg-radius-card);
+  background: var(--hg-sheen), var(--hg-frost-card); box-shadow: var(--hg-rim), var(--card-shadow);
+}
+#app .empty-state h3 { font-family: var(--hg-display); font-size: 28px; color: var(--text-primary); }
+#app .empty-state p { color: var(--text-secondary); }
+
+#app :is(.dir-search-input, .dir-sort-select) {
+  border-color: var(--hg-rule);
+  border-radius: 14px;
+  box-shadow: var(--hg-rim);
+}
+#app :is(.dir-search-wrap, .dir-sort-wrap) > svg { color: var(--hg-accent-text); }
+
+:root .search-result-item {
+  border-bottom: 1px solid var(--hg-line-soft);
+  transition: background .15s ease, border-color .15s ease;
+}
+:root .search-result-item:hover,
+:root .search-result-item:focus-visible {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  outline: none;
+}
+:root .search-result-item:focus-visible { box-shadow: inset 3px 0 0 var(--hg-accent-text); }
+:root .search-result-title { color: var(--text-primary); font-weight: 650; }
+:root .search-result-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+:root .search-empty { color: var(--text-secondary); }
+
+#app .content-footer { border-color: var(--hg-rule); box-shadow: var(--hg-rim), var(--card-shadow); }
+#app .content-footer-mark {
+  border-color: var(--hg-rule);
+  background: var(--hg-gloss), var(--hg-surface);
+  box-shadow: var(--hg-gloss-rim);
+  color: var(--hg-accent-text);
+}
+#app .content-footer-copy-wrap strong { font-family: var(--hg-display); font-size: 1.25rem; font-weight: 600; letter-spacing: 0; }
+#app .content-footer-links a {
+  border-color: var(--hg-rule);
+  border-radius: 999px;
+  padding: 0 16px;
+  background: var(--hg-gloss), var(--hg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim);
+}
+#app .content-footer-links a span { color: var(--hg-accent-text); }
+#app .content-footer-links a:hover,
+#app .content-footer-links a:focus-visible {
+  border-color: var(--hg-accent-text);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  box-shadow: var(--hg-glass-shadow);
+}
+#app .content-footer-links a:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
 
 
 @media (prefers-reduced-transparency: reduce) {

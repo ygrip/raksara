@@ -3310,8 +3310,16 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 #app .content-carousel-track { align-items: stretch; gap: 20px; }
 #app .content-carousel-slide { display: flex; flex-direction: column; flex-basis: 62%; padding: 0; border-radius: 24px; background: linear-gradient(150deg, rgb(255 255 255 / .09), transparent 48%), var(--raksara-glass-strong); color: var(--text-primary); text-decoration: none; opacity: .58; transform: scale(.9); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 4px 14px -10px rgb(0 0 0 / .22); backdrop-filter: none; -webkit-backdrop-filter: none; }
 #app .content-carousel-slide.active { opacity: 1; transform: none; border-color: var(--hg-line-strong); }
-#app .content-carousel-slide { position: relative; }
-#app .content-carousel-slide::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 68px; height: 68px; background: var(--hg-hi); mask: var(--hg-br) center/contain no-repeat; -webkit-mask: var(--hg-br) center/contain no-repeat; opacity: .7; pointer-events: none; }
+#app .content-carousel-slide { position: relative; overflow: hidden; isolation: isolate; }
+#app .content-carousel-slide::after {
+  content: ''; position: absolute; pointer-events: none; z-index: -1;
+  inset: auto 1px 1px auto; width: min(44%, 148px); height: min(100%, 88px);
+  border: 0; border-radius: 0 0 23px 0;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 73%);
+  mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  -webkit-mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  opacity: var(--hg-etch);
+}
 #app .content-carousel-date { padding-right: 44px; }
 #app .content-carousel-img { border-radius: 23px 23px 0 0; }
 #app .content-carousel-img img { margin: 0; border-radius: 0; }
@@ -3395,25 +3403,21 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 #app .component-list .component-card[hidden] { display: none !important; }
 #app .component-card::before {
   content: '';
-  position: absolute; inset: 0; z-index: 0;
-  background: var(--hg-metal);
-  opacity: .24;
+  position: absolute; inset: auto 1px 1px auto; z-index: 0;
+  width: min(44%, 168px); height: min(100%, 96px);
+  border-radius: 0 0 23px 0;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 73%);
+  opacity: var(--hg-etch);
   pointer-events: none;
-  -webkit-mask-image: var(--hg-tr);
-  mask-image: var(--hg-tr);
-  -webkit-mask-size: 68px 68px;
-  mask-size: 68px 68px;
-  -webkit-mask-position: right top;
-  mask-position: right top;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
+  -webkit-mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  mask: var(--hg-kawung) right bottom / 48px 48px repeat;
 }
 #app .component-card::after {
   content: '';
   position: absolute; z-index: 0; left: 0; top: 24px; bottom: 24px;
   width: 3px; border-radius: 0 3px 3px 0;
-  background: var(--hg-metal);
-  opacity: .55;
+  background: linear-gradient(180deg, var(--hg-hi), var(--accent));
+  opacity: .72;
   pointer-events: none;
 }
 #app .component-card > :is(.component-card-kicker, .component-card-header, .component-card-desc, .component-card-arrow) {
@@ -3550,15 +3554,40 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 @media (prefers-reduced-motion: reduce) { #app .content-carousel-slide { transition: none; } }
 
 
-/* ── Raksara components: heritage glass ─────────────────────────────────────
+/* ── Raksara components: Pusaka smoked glass & antique brass ──────────────────
    Painted glass (gradient fill, sheen, lit rim) instead of backdrop blur: the article
    surface beneath is already frosted, and long posts can embed dozens of these. */
 #app .article-body :is(.custom-container, .file-attachment, .toc-block, .component-card, .content-card, .thought-bubble) {
-  border: 1px solid var(--raksara-edge-border);
+  border: 1px solid var(--hg-rule);
   background: var(--hg-sheen), var(--hg-comp-fill);
   box-shadow: var(--hg-rim), var(--card-shadow);
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+#app .article-body :is(.content-card, .thought-bubble) { position: relative; overflow: hidden; isolation: isolate; }
+#app .article-body :is(.content-card, .thought-bubble)::after {
+  content: ''; position: absolute; pointer-events: none; z-index: -1;
+  inset: auto 1px 1px auto; width: min(44%, 152px); height: min(100%, 88px);
+  border-radius: 0 0 var(--hg-radius-card) 0;
+  background: radial-gradient(ellipse at right bottom, var(--hg-brass), transparent 73%);
+  mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  -webkit-mask: var(--hg-kawung) right bottom / 48px 48px repeat;
+  opacity: var(--hg-etch);
+}
+#app .article-body .content-card-title { font-family: var(--hg-display); font-size: clamp(22px, 2.2vw, 26px); font-weight: 600; line-height: 1.18; }
+#app .article-body .content-cards-more-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 22px; border-radius: 999px;
+  border: 1px solid var(--hg-glass-edge); color: var(--text-primary);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  box-shadow: var(--hg-glass-shadow);
+  font-weight: 600; transition: background .2s ease, border-color .2s ease, transform .2s var(--hg-ease);
+}
+#app .article-body .content-cards-more-btn:hover {
+  background: var(--hg-gloss), var(--hg-glass-fill-hover);
+  border-color: var(--hg-accent-text);
+  transform: translateY(-1px);
+}
+#app .article-body .content-cards-more-btn:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 3px; }
 /* Article image defaults (margin, radius) must not leak into card thumbnails. */
 #app .article-body .content-card-img img { margin: 0; border-radius: 0; box-shadow: none; }
 #app .article-body .thought-bubble { background: radial-gradient(120% 80% at 0 0, color-mix(in oklab, var(--accent) 12%, transparent), transparent 60%), var(--hg-sheen), var(--hg-comp-fill); }
@@ -3605,8 +3634,10 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 }
 :root[data-theme='light'] #app .rk-progress-track { background: linear-gradient(180deg, rgb(110 80 40 / .12), rgb(255 255 255 / .7)); box-shadow: inset 0 1px 2px rgb(110 80 40 / .18); }
 #app .rk-progress-fill {
-  background: linear-gradient(180deg, rgb(255 255 255 / .42), rgb(255 255 255 / .1) 50%, rgb(255 255 255 / 0) 54%), var(--rk-prog-color, var(--accent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 0 12px -2px color-mix(in oklab, var(--rk-prog-color, var(--accent)) 70%, transparent);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .36), rgb(255 255 255 / .08) 50%, rgb(255 255 255 / 0) 54%),
+    linear-gradient(100deg, var(--rk-prog-color, var(--accent)), color-mix(in oklab, var(--rk-prog-color, var(--accent)) 76%, var(--hg-hi)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), 0 0 12px -2px color-mix(in oklab, var(--rk-prog-color, var(--accent)) 65%, transparent);
 }
 #app .rk-progress-label { font-variant-numeric: tabular-nums; }
 #app .rk-progress-current { color: var(--hg-accent-text); font-weight: 700; }
@@ -3660,7 +3691,7 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 #app .video-player:hover .video-player-play { transform: scale(1.08); }
 
 /* Carousel: glossy glass arrows. */
-#app .content-carousel-btn { border: 1px solid var(--raksara-edge-border); background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), var(--card-shadow); }
+#app .content-carousel-btn { border: 1px solid var(--hg-rule); background: var(--hg-gloss), var(--hg-frost-modal); box-shadow: var(--hg-gloss-rim), var(--card-shadow); }
 #app .content-carousel-btn:hover { border-color: var(--hg-line-strong); }
 
 
@@ -3822,5 +3853,200 @@ body.reading-mode #app .article-header .article-meta { justify-content: center; 
 }
 @media (prefers-reduced-motion: reduce) {
   .rk-tab-trigger, .rk-tab-trigger::after { transition: none; }
+}
+
+/* ── Pusaka custom component polish (TabContainer, Chart, Chapters, Mermaid, Comic) ── */
+/* TabContainer: Pusaka smoked glass shell, brass rail and accent active indicator. */
+#app .rk-tab-container {
+  --rk-tab-radius: var(--hg-radius-card);
+  border: 1px solid var(--hg-rule);
+  background: var(--hg-sheen), var(--hg-comp-fill);
+  box-shadow: var(--hg-rim), var(--card-shadow);
+}
+#app .rk-tab-list {
+  background: var(--hg-head-fill);
+  border-color: var(--hg-rule);
+  border-radius: calc(var(--hg-radius-card) - 1px) calc(var(--hg-radius-card) - 1px) 0 0;
+  gap: 0.35rem;
+}
+#app .rk-tab-container[data-position="bottom"] .rk-tab-list {
+  border-radius: 0 0 calc(var(--hg-radius-card) - 1px) calc(var(--hg-radius-card) - 1px);
+}
+#app .rk-tab-container[data-position="left"] .rk-tab-list {
+  border-radius: calc(var(--hg-radius-card) - 1px) 0 0 calc(var(--hg-radius-card) - 1px);
+  border-right-color: var(--hg-rule);
+}
+#app .rk-tab-container[data-position="right"] .rk-tab-list {
+  border-radius: 0 calc(var(--hg-radius-card) - 1px) calc(var(--hg-radius-card) - 1px) 0;
+  border-left-color: var(--hg-rule);
+}
+#app .rk-tab-trigger {
+  min-height: 44px;
+  color: var(--text-secondary);
+}
+#app .rk-tab-trigger:hover {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--text-primary);
+}
+#app .rk-tab-trigger[aria-selected="true"] {
+  color: var(--text-primary);
+  background: color-mix(in oklab, var(--accent) 14%, var(--hg-paper));
+  box-shadow: var(--hg-rim);
+}
+#app .rk-tab-trigger[aria-selected="true"] .rk-tab-icon { color: var(--rk-tab-color, var(--hg-accent-text)); }
+#app .rk-tab-trigger::after {
+  background: linear-gradient(90deg, var(--rk-tab-color, var(--accent)), color-mix(in oklab, var(--rk-tab-color, var(--accent)) 74%, var(--hg-hi)));
+}
+#app .rk-tab-trigger:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: -3px; }
+#app .rk-tab-panel:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 4px; }
+
+/* Chart: Pusaka frame, accent toolbar and smoked/parchment canvas well. */
+#app .rk-chart-container {
+  border: 1px solid var(--hg-rule);
+  border-radius: var(--hg-radius-card);
+  background: var(--hg-sheen), var(--hg-comp-fill);
+  box-shadow: var(--hg-rim), var(--card-shadow);
+}
+#app .rk-chart-zoom-controls {
+  background: var(--hg-head-fill);
+  border-bottom: 1px solid var(--hg-rule);
+  padding: 10px 14px;
+  gap: 8px;
+}
+#app .rk-chart-zoom-btn {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hg-line);
+  background: var(--hg-gloss), var(--hg-comp-fill);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim);
+  font-weight: 600;
+}
+#app .rk-chart-zoom-btn:hover:not(:disabled) {
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  border-color: var(--hg-accent-text);
+  color: var(--hg-accent-text);
+}
+#app .rk-chart-zoom-btn:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+#app .rk-chart-zoom-level {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--hg-accent-text);
+}
+#app .rk-chart-viewport {
+  background: color-mix(in oklab, var(--hg-paper) 88%, transparent);
+}
+
+/* Chapters table: Pusaka smoked glass ledger with brass rules and accent hover/pagination. */
+#app .chapters-block {
+  border: 1px solid var(--hg-rule);
+  border-radius: var(--hg-radius-card);
+  background: var(--hg-sheen), var(--hg-comp-fill);
+  box-shadow: var(--hg-rim), var(--card-shadow);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#app .chapters-th {
+  background: var(--hg-head-fill);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--hg-rule);
+  text-shadow: none;
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+#app .chapters-th-sortable:hover {
+  background: color-mix(in oklab, var(--accent) 14%, var(--hg-paper));
+  color: var(--hg-accent-text);
+}
+#app .chapters-table tbody tr + tr { border-top-color: var(--hg-line-soft); }
+#app .chapters-row-dir { background: color-mix(in oklab, var(--accent) 7%, transparent); }
+#app .chapters-row-dir:hover,
+#app .chapters-row-page:hover,
+#app .chapters-row-child:hover { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+#app .chapters-row-page:hover .chapters-cell-title,
+#app .chapters-row-child:hover .chapters-cell-title { color: var(--hg-accent-text); }
+#app .chapters-type-dir { color: var(--hg-accent-text); }
+#app .chapters-footer {
+  border-top: 1px solid var(--hg-rule);
+  background: var(--hg-head-fill);
+}
+#app .chapters-show-more {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 22px; border-radius: 999px;
+  border: 1px solid var(--hg-glass-edge); color: var(--text-primary);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  box-shadow: var(--hg-glass-shadow);
+  font-weight: 600;
+}
+#app .chapters-show-more:hover {
+  background: var(--hg-gloss), var(--hg-glass-fill-hover);
+  border-color: var(--hg-accent-text);
+}
+#app .chapters-show-more:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 3px; }
+
+/* Mermaid diagrams & fullscreen viewer: Pusaka drafting grid and accent-aware controls. */
+#app .rk-mermaid {
+  border: 1px solid var(--hg-rule);
+  border-radius: var(--hg-radius-card);
+  background:
+    radial-gradient(circle at center, color-mix(in oklab, var(--accent) 18%, transparent) 0 1px, transparent 1.4px) 0 0 / 16px 16px,
+    var(--hg-sheen), var(--hg-comp-fill);
+  box-shadow: var(--hg-rim), var(--card-shadow);
+}
+#app .mermaid-expand-btn {
+  min-height: 36px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--hg-rule);
+  background: var(--hg-gloss), var(--hg-frost-modal);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim), var(--card-shadow);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#app .mermaid-expand-btn:hover,
+#app .mermaid-expand-btn:focus-visible {
+  border-color: var(--hg-accent-text);
+  color: var(--hg-accent-text);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+}
+#app .mermaid-expand-btn:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+:root .mermaid-viewer-title { font-family: var(--hg-display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+:root .mermaid-viewer-controls button {
+  min-width: 38px; height: 38px; border-radius: 10px;
+  border: 1px solid var(--hg-rule);
+  background: var(--hg-gloss), var(--hg-comp-fill);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim);
+}
+:root .mermaid-viewer-controls button:hover,
+:root .mermaid-viewer-controls button:focus-visible {
+  border-color: var(--hg-accent-text);
+  color: var(--hg-accent-text);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+}
+:root .mermaid-viewer-controls button:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+:root .mermaid-viewer-scale { font-variant-numeric: tabular-nums; color: var(--hg-accent-text); font-weight: 600; }
+:root .mermaid-viewer-divider { background: var(--hg-rule); }
+:root .mermaid-viewer-viewport {
+  background:
+    radial-gradient(circle at center, color-mix(in oklab, var(--accent) 18%, transparent) 0 1px, transparent 1.3px) 0 0 / 18px 18px,
+    var(--hg-paper);
+}
+
+/* Comic mode selector. */
+#app .comic-controls {
+  padding: 10px 14px; border: 1px solid var(--hg-rule); border-radius: 16px;
+  background: var(--hg-sheen), var(--hg-comp-fill); box-shadow: var(--hg-rim);
+}
+#app .comic-mode-label { color: var(--hg-accent-text); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; }
+#app .comic-mode-select {
+  min-height: 40px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--hg-rule); background: var(--hg-surface); color: var(--text-primary);
+}
+#app .comic-mode-select:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+
+@media (forced-colors: active), print, (prefers-reduced-transparency: reduce) {
+  #app .content-carousel-slide::after,
+  #app .article-body :is(.content-card, .thought-bubble)::after,
+  #app .component-card::before { display: none; }
 }
 

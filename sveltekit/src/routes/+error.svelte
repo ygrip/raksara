@@ -1,8 +1,22 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { fetchLogoSvg } from '$lib/logo';
 
   const status = $derived(page.status ?? 404);
-  const siteName = $derived(((page.data as { config?: { hero_title?: string } })?.config?.hero_title ?? 'Raksara'));
+  const config = $derived((page.data as { config?: { hero_title?: string; logo?: string } })?.config);
+  const siteName = $derived(config?.hero_title ?? 'Raksara');
+  let logoSvg = $state('');
+
+  $effect(() => {
+    const source = config?.logo;
+    logoSvg = '';
+    if (!source) return;
+    let cancelled = false;
+    fetchLogoSvg(source)
+      .then((svg) => { if (!cancelled) logoSvg = svg; })
+      .catch(() => { if (!cancelled) logoSvg = ''; });
+    return () => { cancelled = true; };
+  });
 
   function goBack() {
     if (history.length > 1) {
@@ -21,9 +35,11 @@
 
 <main class="not-found-wrap">
   <section class="not-found-shell glass-heavy">
-    <div class="not-found-brand">
-      <span class="logo-icon"><span id="site-logo-img"></span></span>
-    </div>
+    {#if logoSvg}
+      <div class="not-found-brand">
+        <span class="logo-icon" aria-hidden="true">{@html logoSvg}</span>
+      </div>
+    {/if}
 
     <div class="not-found-illustration" aria-hidden="true">
       <svg viewBox="0 0 500 500" class="not-found-illustration-art" role="img" aria-label="404 illustration">
@@ -148,12 +164,49 @@
   }
 
   .not-found-shell {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
     width: min(680px, 100%);
-    padding: 40px;
-    border-radius: 28px;
-    border: 1px solid var(--border-color);
-    box-shadow: 0 24px 80px var(--shadow-color);
+    padding: clamp(28px, 5vw, 44px);
+    border-radius: var(--hg-radius, 28px);
+    border: 1px solid var(--hg-rule, var(--border-color));
+    background: var(--hg-sheen, none), var(--hg-frost-card, var(--bg-glass-heavy));
+    box-shadow: var(--hg-rim, none), var(--card-shadow, 0 24px 80px var(--shadow-color));
     text-align: left;
+  }
+
+  .not-found-shell::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    z-index: 0;
+    pointer-events: none;
+    border: 1px solid var(--hg-rule, var(--border-color));
+    border-radius: calc(var(--hg-radius, 28px) - 8px);
+    outline: 1px solid var(--hg-line-soft, transparent);
+    outline-offset: 3px;
+    background: var(--hg-scroll, none) left top / clamp(78px, 10vw, 120px) auto no-repeat;
+    transform: rotate(180deg);
+  }
+
+  .not-found-shell::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: 10px 10px 10px auto;
+    width: min(46%, 240px);
+    border-radius: calc(var(--hg-radius, 28px) - 9px);
+    background: linear-gradient(105deg, transparent 15%, var(--hg-brass, var(--accent)));
+    mask: var(--hg-kawung, none) right bottom / 54px 54px repeat;
+    -webkit-mask: var(--hg-kawung, none) right bottom / 54px 54px repeat;
+    opacity: var(--hg-etch, 0.36);
+  }
+
+  .not-found-shell > * {
+    position: relative;
+    z-index: 1;
   }
 
   .not-found-brand {
@@ -169,14 +222,23 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    color: var(--accent);
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--hg-rule, var(--border-color));
+    background: var(--hg-surface, transparent);
+    color: var(--hg-accent-text, var(--accent));
+  }
+
+  .not-found-brand .logo-icon :global(svg) {
+    width: 20px;
+    height: 20px;
+    display: block;
   }
 
   .not-found-illustration {
-    width: min(420px, 85vw);
-    margin: 0 auto 28px;
+    width: min(380px, 85vw);
+    margin: 0 auto 24px;
   }
 
   .not-found-illustration-art {
@@ -187,15 +249,18 @@
 
   h1 {
     margin: 0 0 12px;
-    font-size: clamp(2rem, 5vw, 3.1rem);
-    line-height: 1.06;
+    font-family: var(--hg-display, Georgia, serif);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 5vw, 3.2rem);
+    line-height: 1.08;
     color: var(--text-primary);
   }
 
   p {
-    margin: 0 0 24px;
+    margin: 0 0 26px;
     color: var(--text-secondary);
     font-size: 1.02rem;
+    line-height: 1.65;
   }
 
   .not-found-actions {
@@ -209,33 +274,64 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 10px 22px;
     border-radius: 999px;
     text-decoration: none;
-    font-weight: 600;
+    font-weight: 650;
     border: 1px solid transparent;
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.98rem;
+    font-size: 0.95rem;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s var(--hg-ease, ease);
+  }
+
+  .not-found-actions :is(a, button):focus-visible {
+    outline: 2px solid var(--hg-accent-text, var(--accent));
+    outline-offset: 3px;
   }
 
   .not-found-home {
-    background: var(--accent);
-    color: #fff;
+    background: var(--hg-btn, var(--accent));
+    color: var(--hg-btn-ink, #17110a);
+    border-color: var(--hg-glass-edge, transparent);
+    box-shadow: var(--hg-glass-shadow, none);
   }
 
   .not-found-home:hover {
-    filter: brightness(1.05);
+    filter: brightness(1.06);
+    transform: translateY(-1px);
   }
 
   .not-found-back {
-    border-color: var(--border-color);
+    border-color: var(--hg-rule, var(--border-color));
     color: var(--text-primary);
-    background: transparent;
+    background: var(--hg-gloss, none), var(--hg-glass-fill, transparent);
+    box-shadow: var(--hg-gloss-rim, none);
   }
 
   .not-found-back:hover {
-    background: var(--bg-hover);
+    border-color: var(--hg-accent-text, var(--accent));
+    background: var(--hg-gloss, none), var(--hg-glass-fill-hover, var(--bg-hover));
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active), print {
+    .not-found-shell::before,
+    .not-found-shell::after {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .not-found-actions a,
+    .not-found-actions button {
+      transition: none;
+    }
+    .not-found-home:hover,
+    .not-found-back:hover {
+      transform: none;
+    }
   }
 
   @media (max-width: 640px) {

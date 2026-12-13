@@ -197,8 +197,8 @@ function readShareTheme(): ShareTheme {
 	return {
 		dark,
 		bg: mixRgb(paper, brass, 0.08),
-		ink: dark ? [244, 238, 228] : [33, 26, 18],
-		inkSoft: dark ? [203, 194, 180] : [79, 69, 55],
+		ink: dark ? [255, 244, 218] : [48, 36, 25],
+		inkSoft: dark ? [216, 203, 179] : [89, 72, 51],
 		accent,
 		accentText: dark ? mixRgb(accent, white, 0.45) : mixRgb(accent, [0, 0, 0], 0.3),
 		brass,
@@ -480,7 +480,7 @@ function drawRow(ctx: CanvasRenderingContext2D, theme: ShareTheme, x: number, y:
 function drawMedallion(ctx: CanvasRenderingContext2D, theme: ShareTheme, cx: number, cy: number, radius: number) {
 	ctx.beginPath();
 	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-	ctx.fillStyle = theme.dark ? rgba(mixRgb([30, 32, 38], theme.accent, 0.08)) : '#fffdf8';
+	ctx.fillStyle = theme.dark ? rgba(mixRgb([34, 45, 41], theme.accent, 0.08)) : '#fff7e5';
 	ctx.fill();
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = metalGradient(ctx, theme, cx - radius, cy - radius, radius * 2, radius * 2);
@@ -739,7 +739,7 @@ export async function generateShareImage(payload: SharePayload): Promise<Blob | 
 			ctx.shadowBlur = 36;
 			ctx.shadowOffsetY = 18;
 			roundRect(ctx, -frameW / 2, -frameH / 2, frameW, frameH, 24);
-			ctx.fillStyle = theme.dark ? rgba(mixRgb([30, 32, 38], theme.accent, 0.08)) : '#fffdf8';
+			ctx.fillStyle = theme.dark ? rgba(mixRgb([34, 45, 41], theme.accent, 0.08)) : '#fff7e5';
 			ctx.fill();
 			ctx.shadowColor = 'transparent';
 			ctx.lineWidth = 2;

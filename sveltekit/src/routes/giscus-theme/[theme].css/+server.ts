@@ -12,20 +12,25 @@ export const GET: RequestHandler = async ({ params, fetch }) => {
   if (!['dark', 'light'].includes(params.theme)) error(404, 'Unknown comments theme');
   const dark = params.theme === 'dark';
   const tokens = themeTokens(await loadConfig(fetch), params.theme);
-  const background = dark ? '#1b1814' : '#fffdf9';
-  const foreground = dark ? '#f4eee4' : '#29251f';
-  const muted = dark ? '#cbc2b4' : '#5d554b';
+  // Pusaka palette: smoked teal-slate + antique brass (dark), warm parchment + bronze (light).
+  const background = dark ? '#222d29' : '#fff7e5';
+  const inset = dark ? '#141b1a' : '#ede2c9';
+  const subtle = dark ? '#25312d' : '#f7ecd4';
+  const brass = dark ? '#e6b76c' : '#81511d';
+  const foreground = dark ? '#fff4da' : '#302419';
+  const muted = dark ? '#d8cbb3' : '#594833';
   const css = `
 @import url('https://giscus.app/themes/${dark ? 'dark_dimmed' : 'light'}.css');
 @font-face { font-family: 'Raksara Jakarta'; src: url('../fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
 main {
   color-scheme: ${dark ? 'dark' : 'light'};
   --heritage-accent: ${tokens['--accent']};
+  --heritage-brass: ${brass};
   --heritage-ink: color-mix(in oklab, var(--heritage-accent) ${dark ? '55%, #fff' : '40%, #000'});
-  --heritage-line: color-mix(in oklab, var(--heritage-accent) 40%, ${background});
+  --heritage-line: color-mix(in srgb, var(--heritage-brass) 48%, ${background});
   --color-fg-default: ${foreground}; --color-fg-muted: ${muted}; --color-fg-subtle: ${muted};
   --color-canvas-default: ${background}; --color-canvas-overlay: ${background};
-  --color-canvas-inset: ${dark ? '#100e0b' : '#f4efe7'}; --color-canvas-subtle: ${dark ? '#26211b' : '#f4efe7'};
+  --color-canvas-inset: ${inset}; --color-canvas-subtle: ${subtle};
   --color-border-default: var(--heritage-line); --color-border-muted: var(--heritage-line);
   --color-accent-fg: var(--heritage-ink); --color-accent-emphasis: var(--heritage-ink);
   --color-accent-subtle: color-mix(in oklab, var(--heritage-accent) 12%, ${background});
