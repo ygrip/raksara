@@ -161,7 +161,9 @@
 
 	onMount(() => {
 		try {
-			if (sessionStorage.getItem('aksa-downloading') === 'true') loadSmart();
+			const resuming = sessionStorage.getItem('aksa-downloading') === 'true';
+			const saved = localStorage.getItem('aksa-smart-search') === 'true' || localStorage.getItem('aksa-local-answers') === 'true';
+			if (resuming || saved) loadSmart();
 		} catch (error) { console.warn('[Aksa] Cannot check pending transfer', error); }
 		const motion = matchMedia('(prefers-reduced-motion: reduce)');
 		const sync = () => { reduced = motion.matches; };

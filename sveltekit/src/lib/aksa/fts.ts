@@ -15,7 +15,7 @@ function fallback(error: unknown) {
 }
 
 export function fullText(documents: SearchDocument[], terms: string[]): Promise<number[]> {
-	if (unavailable || !terms.length || !documents.length) return Promise.resolve([]);
+	if (unavailable || !documents.length) return Promise.resolve([]);
 	return new Promise(resolve => {
 		const id = ++serial;
 		const timer = setTimeout(() => fallback('SQLite timed out'), 15000);

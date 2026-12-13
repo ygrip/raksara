@@ -21,6 +21,7 @@ export function fuse(query: string, fuzzy: Candidate[], exact: Candidate[], mean
 			if (seen.has(item.href)) continue;
 			seen.add(item.href);
 			const match = pool.get(item.href) ?? { ...item, score: 0 };
+			if (item.excerpt) match.excerpt = item.excerpt;
 			match.score += weight * 10 / (9 + seen.size);
 			pool.set(item.href, match);
 		}
