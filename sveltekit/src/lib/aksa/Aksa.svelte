@@ -40,6 +40,9 @@
 			return;
 		}
 		smartPendingShow = true;
+		loadSmart();
+	}
+	function loadSmart() {
 		if (!SmartComp && !smartLoading) {
 			smartLoading = import('./SmartSearch.svelte')
 				.then((mod) => { SmartComp = mod.default; })
@@ -157,6 +160,9 @@
 	let still = $derived(quiet || reduced);
 
 	onMount(() => {
+		try {
+			if (sessionStorage.getItem('aksa-downloading') === 'true') loadSmart();
+		} catch (error) { console.warn('[Aksa] Cannot check pending transfer', error); }
 		const motion = matchMedia('(prefers-reduced-motion: reduce)');
 		const sync = () => { reduced = motion.matches; };
 		sync();

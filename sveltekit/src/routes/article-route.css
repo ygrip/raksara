@@ -1555,6 +1555,47 @@
     color: var(--text-secondary);
 }
 
+.poem-body .reading-notes {
+    margin-block: 36px 20px;
+    border: 1px solid var(--hg-rule);
+    border-radius: 16px;
+    background: var(--hg-glass-fill);
+    text-align: start;
+    font: 400 1rem/1.75 var(--font-sans);
+}
+.poem-body .reading-notes summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    color: var(--hg-accent-text);
+    cursor: pointer;
+    list-style: none;
+    border-radius: inherit;
+}
+.poem-body .reading-notes summary::-webkit-details-marker { display: none; }
+.poem-body .reading-notes summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+#app .reading-notes summary h2 {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: 600 1.25rem/1.3 var(--hg-display, serif);
+}
+.poem-body .reading-notes summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+.poem-body .reading-notes[open] summary::after { transform: rotate(225deg); }
+.poem-body .reading-notes > :not(summary) { margin: 0 20px 20px; }
+@media (prefers-reduced-motion: no-preference) {
+    .poem-body .reading-notes summary::after { transition: transform 180ms ease; }
+}
+
 /* Legacy poem HTML support */
 .poem-container {
     max-width: 640px;
@@ -3298,20 +3339,35 @@ body:not(.reading-mode) #app .post-article .article-top-bar .article-actions {
   border: 0;
 }
 
-/* Keep the entire illustration visible, including lettering baked into covers. */
-#app .post-article .article-header:has(> .article-cover) {
-  --cover-gutter: clamp(18px, 4vw, 48px);
-  padding: 0 var(--cover-gutter) clamp(20px, 3vw, 36px);
-  overflow: hidden;
+/* Let the small preview spill light beyond the frame, not over the artwork. */
+#app .post-article .article-header:has(+ .cover-stage) {
+  margin-bottom: clamp(16px, 2vw, 24px);
+  padding: clamp(21px, 3vw, 36px) clamp(18px, 4vw, 48px);
 }
-#app .post-article .article-header > .article-cover {
-  width: auto;
-  margin: 0 calc(-1 * var(--cover-gutter)) 8px;
-  border: 0;
-  border-radius: 0;
-  mask-image: linear-gradient(black 72%, rgb(0 0 0 / .94) 79%, rgb(0 0 0 / .52) 90%, transparent);
+.cover-stage {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 32px;
 }
-#app .post-article .article-cover img { border-radius: 0; }
+.cover-stage::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0 -6px;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--lqip-url, linear-gradient(135deg, var(--hg-rule), var(--accent-subtle))) center / 100% 100% no-repeat;
+  filter: blur(clamp(16px, 2vw, 28px));
+  opacity: .55;
+  pointer-events: none;
+}
+#app .cover-stage .article-cover {
+  margin: 0;
+  border: 1px solid var(--hg-rule);
+  border-radius: clamp(16px, 2vw, 24px);
+  box-shadow: 0 8px 20px rgb(0 0 0 / .12);
+}
+#app .cover-stage .article-cover img { border-radius: 0; }
+body.reading-mode .cover-stage::before { display: none; }
 
 #app .article-header-context { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 #app .article-header h1 { margin: 0 0 24px; font-size: clamp(34px, 4vw, 52px); line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; }

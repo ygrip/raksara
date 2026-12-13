@@ -85,13 +85,33 @@ try {
 	});
 	await weights;
 	assert(requests.every(url => url.includes('/resolve/2c4055b12046f11709e9df2c122e59ffbdc2f900/')));
+	// Simulate discarding a tab just after the first durable Qwen checkpoint.
+	await page.evaluate(async () => {
+		const { answerCache, answerRevision, weightUrl, modelFiles } = await import('/src/lib/aksa/model-storage.ts');
+		const files = await modelFiles(answerCache, answerRevision, 415_000_000);
+		const size = 4 * 1024 * 1024;
+		const fetch = window.fetch;
+		window.fetch = async () => new Response(new Uint8Array(size + 13));
+		try {
+			const response = await files.cache.match(weightUrl);
+			const reader = response.body.getReader();
+			await reader.read();
+			await reader.cancel();
+		} finally { window.fetch = fetch; }
+	});
+	await page.reload();
+	assert.equal(await page.evaluate(async () => {
+		const storage = await import('/src/lib/aksa/model-storage.ts');
+		return storage.answerCheckpoint();
+	}), 1);
 	const graph = page.waitForRequest(request => request.url().endsWith('/model_q4.onnx'), { timeout: 12000 });
 	const external = page.waitForRequest(request => request.url().endsWith('/model_q4.onnx_data'), { timeout: 12000 });
 	await page.evaluate(() => {
 		const worker = new Worker('/src/lib/aksa/answer.worker.ts', { type: 'module' });
 		worker.postMessage({ type: 'load', cachedOnly: false });
 	});
-	await Promise.all([graph, external]);
+	const [, transfer] = await Promise.all([graph, external]);
+	assert.equal(transfer.headers().range, 'bytes=4194304-');
 	const revision = await page.evaluate(async () => (await import('/src/lib/aksa/model-storage.ts')).answerRevision);
 	assert(requests.filter(url => url.includes('/Qwen3-')).every(url => url.includes(`/resolve/${revision}/`)));
 	console.log('MiniLM and Qwen3 probes, graphs and external weights use pinned revisions.');

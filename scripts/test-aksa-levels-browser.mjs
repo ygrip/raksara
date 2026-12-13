@@ -17,7 +17,10 @@ try {
 				return {
 					postMessage(data) {
 						window.requests.push(data);
-						if (window.paused) return;
+						if (window.paused) {
+							this.onmessage({ data: { progress: 37 } });
+							return;
+						}
 						if (data.type === 'load') this.onmessage({ data: { ready: true } });
 						else this.onmessage({ data: { id: data.id, text: window.reply } });
 					},
@@ -48,8 +51,8 @@ try {
 	assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth));
 	assert.deepEqual(await page.evaluate(() => window.requests), []);
 	await dialog.getByRole('button', { name: /Download Qwen3/ }).click();
-	await dialog.locator('[aria-pressed=true]').filter({ hasText: 'Qwen3' }).waitFor();
-	await page.keyboard.press('Escape');
+	await dialog.waitFor({ state: 'hidden' });
+	await page.getByText('Qwen3 is ready. Local answers are on.').waitFor();
 	await owl.click();
 	await page.evaluate(() => { window.reply = 'Raksara is a SvelteKit publishing engine.'; });
 	await ask('What is Raksara?');
@@ -71,6 +74,10 @@ try {
 	await page.evaluate(() => { window.paused = true; });
 	await dialog.getByRole('button', { name: /Use saved Qwen3/ }).click();
 	assert.equal(await page.evaluate(() => window.requests.at(-1).cachedOnly), true);
+	const badge = page.locator('.badge.downloading');
+	await badge.getByText('37%').waitFor();
+	assert((await badge.boundingBox()).y < (await owl.boundingBox()).y);
+	await badge.click();
 	await dialog.getByRole('button', { name: 'Cancel and delete' }).click();
 	await dialog.getByText('Answer model removed.').waitFor();
 	assert.deepEqual(errors, []);
