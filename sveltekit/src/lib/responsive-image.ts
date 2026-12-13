@@ -92,6 +92,23 @@ export function buildResponsiveAttrs(
   return attrs;
 }
 
+export function pickResponsiveSrc(
+  imagePath: string,
+  manifest: ImageManifest | null,
+  maxWidth: number
+): string {
+  const normalizedPath = normalizeImagePath(imagePath);
+  if (/^(https?:)?\/\//i.test(normalizedPath) || normalizedPath.startsWith('data:') || normalizedPath.startsWith('blob:')) {
+    return normalizedPath;
+  }
+  const entry = manifest?.[normalizedPath];
+  if (!entry?.variants?.length) return withVersion(publicPath(normalizedPath));
+  const sorted = [...entry.variants].sort((a, b) => a.width - b.width);
+  const fitting = sorted.filter((v) => v.width <= maxWidth);
+  const chosen = fitting.at(-1) ?? sorted[0];
+  return withVersion(publicPath(chosen?.path ?? normalizedPath));
+}
+
 export function responsiveAttrsToString(attrs: ResponsiveAttrs): string {
   return Object.entries(attrs)
     .filter((entry): entry is [string, string | number] => entry[1] !== undefined && entry[1] !== '')

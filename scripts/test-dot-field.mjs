@@ -8,7 +8,17 @@ const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(ts.tran
 }).outputText).toString('base64')}`;
 const utils = moduleUrl(readFileSync(new URL('../sveltekit/src/lib/utils.ts', import.meta.url), 'utf8'));
 const source = readFileSync(new URL('../sveltekit/src/lib/dot-field.ts', import.meta.url), 'utf8').replace("'./utils'", JSON.stringify(utils));
-const { dotFieldImages, morphFrame, morphPairs, hilbertIndex, globeTone, imageTonePixels } = await import(moduleUrl(source));
+const {
+  dotFieldEntries,
+  dotFieldImages,
+  resolveDotFieldSpacing,
+  resolveDotFieldQuality,
+  morphFrame,
+  morphPairs,
+  hilbertIndex,
+  globeTone,
+  imageTonePixels,
+} = await import(moduleUrl(source));
 
 test('missing or malformed configuration uses the globe', () => {
   for (const value of [undefined, null, {}, '', 'avatar.png', [42, null, {}, 'video.mp4', 'file.pdf']]) {
@@ -87,4 +97,36 @@ test('globe has a bounded, shaded circular silhouette', () => {
   for (let x = -1; x <= 1; x += 0.1) for (let y = -1; y <= 1; y += 0.1) {
     assert.ok(globeTone(x, y) >= 0 && globeTone(x, y) <= 1);
   }
+});
+test('object entries sort by index, apply hero starting index, and preserve density/quality', () => {
+  const ordered = dotFieldEntries(
+    [
+      { src: 'assets/images/profile.webp', index: 1, density: 'high', quality: 'ultra' },
+      { src: 'assets/images/logo.svg', index: 0 },
+    ],
+    { density: 'medium', quality: 'high' }
+  );
+  assert.deepEqual(ordered, [
+    { src: '/content/assets/images/logo.svg', index: 0, density: 'medium', quality: 'high' },
+    { src: '/content/assets/images/profile.webp', index: 1, density: 'high', quality: 'ultra' },
+  ]);
+
+  const rotated = dotFieldEntries(
+    ['assets/images/logo.svg', 'assets/images/profile.webp'],
+    { index: 1, density: 'high', quality: 'high' }
+  );
+  assert.deepEqual(rotated.map((e) => e.src), [
+    '/content/assets/images/profile.webp',
+    '/content/assets/images/logo.svg',
+  ]);
+});
+test('density spacing and quality profiles clamp safely for desktop and mobile', () => {
+  assert.ok(resolveDotFieldSpacing('ultra', 1280) < resolveDotFieldSpacing('high', 1280));
+  assert.ok(resolveDotFieldSpacing('high', 1280) < resolveDotFieldSpacing('medium', 1280));
+  assert.ok(resolveDotFieldSpacing('high', 390) > resolveDotFieldSpacing('high', 1280));
+  assert.equal(resolveDotFieldSpacing(1, 1280), 3.5);
+  assert.equal(resolveDotFieldSpacing(99, 1280), 14);
+  assert.ok(resolveDotFieldQuality('high').analyseCols > resolveDotFieldQuality('medium').analyseCols);
+  assert.ok(resolveDotFieldQuality('high').maxSourceWidth >= 480);
+  assert.ok(resolveDotFieldQuality('ultra').toneFloor < resolveDotFieldQuality('medium').toneFloor);
 });

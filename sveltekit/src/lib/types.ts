@@ -87,6 +87,29 @@ export interface HomePageSection {
   items?: HomePageSectionItem[];
 }
 
+export type DotFieldDensityPreset = 'low' | 'medium' | 'high' | 'ultra';
+export type DotFieldDensity = DotFieldDensityPreset | number;
+export type DotFieldQuality = 'low' | 'medium' | 'high' | 'ultra';
+
+export interface DotFieldImageConfig {
+  src: string;
+  /** Optional sort order for this image in the morph cycle. */
+  index?: number;
+  /** Optional dot-grid density preset or cell spacing in px (3.5..14). */
+  density?: DotFieldDensity;
+  /** Optional sampling and facial-detail quality preset. */
+  quality?: DotFieldQuality;
+}
+
+export interface DotFieldConfig {
+  /** Starting image index in the morph sequence (0-based, wraps around). */
+  index?: number;
+  /** Default dot-grid density preset or cell spacing in px (3.5..14). */
+  density?: DotFieldDensity;
+  /** Default sampling and facial-detail quality preset. */
+  quality?: DotFieldQuality;
+}
+
 export interface HomePageConfig {
   seo?: {
     title?: string;
@@ -95,7 +118,11 @@ export interface HomePageConfig {
   };
   hero?: {
     /** Ordered dot-field images. Empty/missing/unusable entries fall back to a globe. */
-    images?: string[];
+    images?: Array<string | DotFieldImageConfig>;
+    /** Optional dot-field presentation settings (snake_case for YAML). */
+    dot_field?: DotFieldConfig;
+    /** Optional camelCase alias for dot_field. */
+    dotField?: DotFieldConfig;
     eyebrow?: string;
     title?: string;
     subtitle?: string;

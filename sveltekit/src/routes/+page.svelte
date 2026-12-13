@@ -5,9 +5,9 @@
 	import PortfolioBorderBeam from '$lib/components/PortfolioBorderBeam.svelte';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
-	import { dotFieldImages } from '$lib/dot-field';
+	import { dotFieldEntries, resolveDotFieldQuality } from '$lib/dot-field';
 	import { assetUrl, formatDate } from '$lib/utils';
-	import { buildLqipStyle, buildResponsiveAttrs } from '$lib/responsive-image';
+	import { buildLqipStyle, buildResponsiveAttrs, pickResponsiveSrc } from '$lib/responsive-image';
 	import { rewriteTaxonomyHref } from '$lib/taxonomy.js';
 	import SocialMeta from '$lib/components/SocialMeta.svelte';
 	import { buildWebSiteSchema, buildPersonSchema, resolveDefaultOgImage, serializeJsonLd, truncateDescription } from '$lib/seo';
@@ -23,10 +23,15 @@
 	const hero         = $derived(homePageConfig?.hero);
 	const heroTitle    = $derived(hero?.title ?? config?.hero_title ?? config?.title ?? '');
 	const heroSubtitle = $derived(hero?.subtitle ?? config?.hero_subtitle ?? config?.description ?? '');
-	const heroImages = $derived(
-		dotFieldImages(hero?.images).map((src) =>
-			buildResponsiveAttrs(src, imageManifest, { maxWidth: 320, includeOriginal: false }).src
-		)
+	const heroDotField = $derived(hero?.dot_field ?? hero?.dotField ?? null);
+	const heroDotEntries = $derived(
+		dotFieldEntries(hero?.images, heroDotField).map((entry) => {
+			const maxWidth = resolveDotFieldQuality(entry.quality ?? heroDotField?.quality).maxSourceWidth;
+			return {
+				...entry,
+				src: pickResponsiveSrc(entry.src, imageManifest, maxWidth),
+			};
+		})
 	);
 	let heroVisual: HTMLDivElement | null = $state(null);
 	let homeHero: HTMLElement | null = null;
@@ -171,7 +176,9 @@
 	<div class="home-hero-aurora" aria-hidden="true"></div>
 	{#if DotField}
 		<DotField
-			images={heroImages}
+			entries={heroDotEntries}
+			density={heroDotField?.density}
+			quality={heroDotField?.quality}
 			anchor={heroVisual}
 			className="hero-dot-field"
 		/>

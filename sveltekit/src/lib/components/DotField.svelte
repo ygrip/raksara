@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { globeTone, imageTonePixels, morphFrame, morphPairs } from '$lib/dot-field';
+  import {
+    globeTone,
+    imageTonePixels,
+    morphFrame,
+    morphPairs,
+    resolveDotFieldQuality,
+    resolveDotFieldSpacing,
+    type DotFieldEntry,
+  } from '$lib/dot-field';
+  import type { DotFieldDensity, DotFieldQuality } from '$lib/types';
   import { mixRgb, parseCssColor, rgba } from '$lib/css-color';
   /**
    * Full-bleed halftone dot field. Every dot sits on one shared grid that spans
@@ -12,12 +21,24 @@
   interface Props {
     src?: string;
     images?: string[];
+    entries?: DotFieldEntry[];
+    density?: DotFieldDensity;
+    quality?: DotFieldQuality;
     anchor?: HTMLElement | null;
     label?: string;
     className?: string;
   }
 
-  let { src = '', images = [], anchor = null, label = '', className = '' }: Props = $props();
+  let {
+    src = '',
+    images = [],
+    entries = [],
+    density = undefined,
+    quality = undefined,
+    anchor = null,
+    label = '',
+    className = '',
+  }: Props = $props();
 
   let host: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
@@ -280,9 +301,10 @@
    * Backdrop luminance (median of the image border) and a crop around the
    * subject, so the portrait fills the slot instead of the studio backdrop.
    */
-  function analyse(image: HTMLImageElement): Analysis | null {
+  function analyse(image: HTMLImageElement, entryQuality?: DotFieldQuality): Analysis | null {
+    const profile = resolveDotFieldQuality(entryQuality ?? quality);
     const full = { sx: 0, sy: 0, sw: image.naturalWidth, sh: image.naturalHeight };
-    const cols = 64;
+    const cols = profile.analyseCols;
     const rows = Math.max(8, Math.round((cols * image.naturalHeight) / image.naturalWidth));
     const lum = readLuminance(image, full, cols, rows);
     if (!lum) return null;
@@ -331,8 +353,10 @@
     crop: Crop,
     backdrop: number,
     cols: number,
-    rows: number
+    rows: number,
+    entryQuality?: DotFieldQuality
   ): { tone: Float32Array; ink: Float32Array } | null {
+    const profile = resolveDotFieldQuality(entryQuality ?? quality);
     const lum = readLuminance(image, crop, cols, rows);
     if (!lum) return null;
     const mask = subjectMask(lum, backdrop, cols, rows);
@@ -343,12 +367,13 @@
     const low = subjectLum[Math.floor(subjectLum.length * 0.04)] ?? 0;
     const high = subjectLum[Math.floor(subjectLum.length * 0.96)] ?? 1;
     const range = Math.max(0.1, high - low);
-    const local = boxBlur(lum, cols, rows, 3);
+    const local = boxBlur(lum, cols, rows, profile.blurPasses);
 
     const at = (x: number, y: number) =>
       lum[Math.max(0, Math.min(rows - 1, y)) * cols + Math.max(0, Math.min(cols - 1, x))];
     const tone = new Float32Array(lum.length);
     const ink = new Float32Array(lum.length);
+    const floor = profile.toneFloor;
     for (let y = 0; y < rows; y += 1) {
       for (let x = 0; x < cols; x += 1) {
         const gx =
@@ -360,27 +385,29 @@
         const stretched = Math.max(0, Math.min(1, (lum[index] - low) / range));
         // Lift midtones (skin) and add a high-pass term so features read at dot scale.
         const detail = (lum[index] - local[index]) / range;
-        const light = Math.max(0, Math.min(1, 0.04 + 0.96 * Math.pow(stretched, 0.95) + detail * 2.4));
+        const light = Math.max(0, Math.min(1, 0.04 + 0.96 * Math.pow(stretched, 0.95) + detail * profile.detailGain));
         const edge = Math.min(1, Math.hypot(gx, gy) * 0.55);
-        tone[index] = subject * (TONE_FLOOR + (1 - TONE_FLOOR) * Math.min(1, Math.max(light, edge * 0.35)));
+        tone[index] = subject * (floor + (1 - floor) * Math.min(1, Math.max(light, edge * profile.edgeWeight)));
         // Light themes print like ink on paper: hair, eyes and shadows carry the
         // large dots instead of rendering the face as a photographic negative.
         const dark = Math.pow(Math.max(0, Math.min(1, 1.04 - light)), 0.9);
-        ink[index] = subject * (TONE_FLOOR + (1 - TONE_FLOOR) * Math.min(1, Math.max(dark, edge * 0.35)));
+        ink[index] = subject * (floor + (1 - floor) * Math.min(1, Math.max(dark, edge * profile.edgeWeight)));
       }
     }
     return { tone, ink };
   }
 
-  function buildField(image: HTMLImageElement | null, analysis: Analysis | null): Field | null {
+  function buildField(
+    image: HTMLImageElement | null,
+    analysis: Analysis | null,
+    gridSpacing: number,
+    entryQuality?: DotFieldQuality
+  ): Field | null {
     if (!host) return null;
     const bounds = host.getBoundingClientRect();
     if (bounds.width < 2 || bounds.height < 2) return null;
 
-    // Bound the number of cells the portrait analyses and repaints on every frame.
-    // Narrow mobile screens use a slightly looser grid to keep main-thread work under 50ms.
-    let spacing = 7.5;
-    if (bounds.width < 640) spacing = 8.5;
+    const spacing = gridSpacing;
     const cols = Math.ceil(bounds.width / spacing) + 1;
     const rows = Math.ceil(bounds.height / spacing) + 1;
     const originX = (bounds.width - (cols - 1) * spacing) / 2;
@@ -430,7 +457,7 @@
           portrait = imageTone(image, sourceCrop, pCols, pRows);
           portraitInk = portrait;
         } else {
-          const maps = toneMap(image, sourceCrop, analysis.backdrop, pCols, pRows);
+          const maps = toneMap(image, sourceCrop, analysis.backdrop, pCols, pRows, entryQuality);
           portrait = maps?.tone ?? null;
           portraitInk = maps?.ink ?? null;
         }
@@ -502,7 +529,15 @@
   }
 
   $effect(() => {
-    const sources = images.length ? images : src ? [src] : [];
+    const resolvedEntries: DotFieldEntry[] = entries.length
+      ? entries
+      : (images.length ? images : src ? [src] : []).map((source, index) => ({
+          src: source,
+          index,
+          density,
+          quality,
+        }));
+    const hasConfiguredImages = resolvedEntries.length > 0;
     const slot = anchor;
     if (!host || !canvas) return;
 
@@ -513,7 +548,7 @@
     const lowPower = window.matchMedia('(max-width: 767px), (pointer: coarse)');
     const canAnimate = () => !reducedMotion.matches;
     let disposed = false;
-    const loaded: Array<{ image: HTMLImageElement; analysis: Analysis }> = [];
+    const loaded: Array<{ image: HTMLImageElement; analysis: Analysis; quality?: DotFieldQuality; density?: DotFieldDensity }> = [];
     const pendingImages: HTMLImageElement[] = [];
     const metadata = new AbortController();
     const loadTimers: Array<ReturnType<typeof setTimeout>> = [];
@@ -537,7 +572,7 @@
     let invertCells: Int32Array[] = [];
     const invertLit = (index: number) => invertCells[index] ?? litBase;
     /** Images settled (or none configured): only then fade the field in. */
-    let settled = sources.length === 0;
+    let settled = !hasConfiguredImages;
     let ambient = 0.1;
     let strength = 1;
     let frame = 0;
@@ -717,19 +752,42 @@
 
     // Later images are sampled one per idle slot so the first frame never pays
     // for every portrait at once; the morph loop starts when the second lands.
+    // Use the finest density requested across hero defaults and entries so morphs
+    // share one aligned grid without degrading high-detail portraits.
+    const resolveGridSpacing = (viewportWidth: number): number => {
+      let best = resolveDotFieldSpacing(density, viewportWidth);
+      for (const item of resolvedEntries) {
+        if (item.density !== undefined) {
+          best = Math.min(best, resolveDotFieldSpacing(item.density, viewportWidth));
+        }
+      }
+      return best;
+    };
+
+    const resolveMaxDpr = (): number => {
+      let best = resolveDotFieldQuality(quality).maxDpr;
+      for (const item of resolvedEntries) {
+        if (item.quality !== undefined) {
+          best = Math.max(best, resolveDotFieldQuality(item.quality).maxDpr);
+        }
+      }
+      return best;
+    };
+
     let fieldGeneration = 0;
     let cancelExtraField = () => {};
-    const queueExtraFields = (generation: number, next: number) => {
+    const queueExtraFields = (generation: number, next: number, gridSpacing: number) => {
       if (disposed || generation !== fieldGeneration || next >= loaded.length) return;
       const run = () => {
         if (disposed || generation !== fieldGeneration) return;
-        const extra = buildField(loaded[next].image, loaded[next].analysis);
+        const item = loaded[next];
+        const extra = buildField(item.image, item.analysis, gridSpacing, item.quality);
         if (extra && field && extra.count === field.count) {
           toneSets.push({ base: extra.tone, ink: extra.ink });
           applyTarget();
           schedule();
         }
-        queueExtraFields(generation, next + 1);
+        queueExtraFields(generation, next + 1, gridSpacing);
       };
       if ('requestIdleCallback' in window) {
         const id = window.requestIdleCallback(run, { timeout: 1200 });
@@ -744,14 +802,18 @@
       if (!host || !canvas) return;
       cancelExtraField();
       fieldGeneration += 1;
+      const bounds = host.getBoundingClientRect();
+      const gridSpacing = resolveGridSpacing(bounds.width);
       const first = loaded[0];
-      field = first ? buildField(first.image, first.analysis) : buildField(null, null);
+      field = first
+        ? buildField(first.image, first.analysis, gridSpacing, first.quality)
+        : buildField(null, null, gridSpacing, quality);
       if (!field) return;
       toneSets = first ? [{ base: field.tone, ink: field.ink }] : [];
       // Arrays are resized; an in-flight inversion can't blend across layouts.
       invertStart = -Infinity;
       blendFrames = [];
-      dpr = lowPower.matches ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = lowPower.matches ? 1 : Math.min(window.devicePixelRatio || 1, resolveMaxDpr());
       canvas.width = Math.round(field.width * dpr);
       canvas.height = Math.round(field.height * dpr);
       canvas.style.width = `${field.width}px`;
@@ -765,7 +827,7 @@
       stamp = new Uint32Array(field.count);
       applyTarget();
       drawAmbientLayer();
-      queueExtraFields(fieldGeneration, 1);
+      queueExtraFields(fieldGeneration, 1, gridSpacing);
     };
 
     const paint = (elapsed: number, animate: boolean, now = performance.now()) => {
@@ -1071,12 +1133,13 @@
 
     // Settle independently (including a timeout), then retain YAML order.
     // Decode and pixel-read failures, including missing CORS, are omitted.
-    void Promise.all(sources.map((source) => new Promise<{ image: HTMLImageElement; analysis: Analysis } | null>((resolve) => {
+    void Promise.all(resolvedEntries.map((entry) => new Promise<{ image: HTMLImageElement; analysis: Analysis; quality?: DotFieldQuality; density?: DotFieldDensity } | null>((resolve) => {
+      const source = entry.src;
       const image = new Image();
       pendingImages.push(image);
       image.decoding = 'async';
       image.crossOrigin = 'anonymous';
-      const finish = (result: { image: HTMLImageElement; analysis: Analysis } | null) => {
+      const finish = (result: { image: HTMLImageElement; analysis: Analysis; quality?: DotFieldQuality; density?: DotFieldDensity } | null) => {
         clearTimeout(timer);
         image.onload = null;
         image.onerror = null;
@@ -1099,12 +1162,12 @@
           // Configured cut-out artwork keeps its own shape; opaque photos get
           // backdrop removal so they don't render as a light-backdrop negative.
           let analysis: Analysis | null;
-          if (images.length && hasTransparency(image)) {
+          if (hasConfiguredImages && hasTransparency(image)) {
             analysis = { backdrop: 0, crop, transparent: true };
           } else {
-            analysis = analyse(image);
+            analysis = analyse(image, entry.quality);
           }
-          finish(readable && analysis ? { image, analysis } : null);
+          finish(readable && analysis ? { image, analysis, quality: entry.quality, density: entry.density } : null);
         } catch {
           finish(null);
         }
