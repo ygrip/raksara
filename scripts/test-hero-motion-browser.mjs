@@ -16,7 +16,7 @@ try {
       await page.addInitScript((value) => localStorage.setItem('raksara-theme', value), theme);
       await page.goto(new URL(route, base).href);
       const hero = page.locator(home ? '.home-hero.dot-hero' : '.profile-hero');
-      await page.waitForFunction((isHome) => document.querySelector(isHome ? '.home-card-depth.rk-pointer-depth' : '.profile-hero.rk-pointer-depth'), home);
+      await page.waitForFunction((isHome) => document.querySelector(isHome ? '.portfolio-grid[data-tilt]' : '.profile-hero.rk-pointer-depth'), home);
       // The existing profile entrance lasts 760ms; inspect its settled layout.
       await page.waitForTimeout(900);
       const box = await hero.boundingBox();
@@ -29,7 +29,7 @@ try {
       if (home) {
         assert.equal(tilt, 'none', 'hero copy stays stationary');
         assert.equal(await hero.evaluate((el) => el.classList.contains('rk-pointer-depth')), false);
-        assert.equal(await page.locator('.home-hero-visual').evaluate((el) => getComputedStyle(el, '::after').content), 'none', 'orbital frame removed');
+        assert.equal(await page.locator('.home-hero-visual').evaluate((el) => getComputedStyle(el, '::after').animationName), 'none', 'etched kawung is stationary');
         assert.equal(await page.locator('.home-hero-title .accent-gradient').evaluate((el) => getComputedStyle(el).animationName), 'none', 'text gradient never blinks or repaints on a loop');
       } else {
         assert.notEqual(tilt, 'none', `${name}: pointer tilt is active`);
@@ -60,7 +60,11 @@ try {
           const before = await wrapper.boundingBox();
           await page.mouse.move(before.x + before.width * .8, before.y + before.height * .3);
           await page.waitForTimeout(500);
-          assert.notEqual(await wrapper.locator(kind).evaluate((el) => getComputedStyle(el).transform), 'none', 'linked card has depth');
+          if (kind === '.portfolio-card') {
+            assert.notEqual(await wrapper.locator(kind).evaluate((el) => getComputedStyle(el).transform), 'none', 'portfolio card has depth');
+          } else {
+            assert.equal(await wrapper.locator(kind).evaluate((el) => el.classList.contains('is-tilting')), false, 'tilt stays scoped to projects');
+          }
           const after = await wrapper.boundingBox();
           assert(Math.abs(after.x - before.x) < .1 && Math.abs(after.y - before.y) < .1, 'card hit area does not move');
           assert.equal(await page.locator('.home-hero-copy').evaluate((el) => getComputedStyle(el).transform), 'none');

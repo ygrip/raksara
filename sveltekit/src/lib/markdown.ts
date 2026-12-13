@@ -442,9 +442,35 @@ function preprocessToc(md: string): string {
   });
 }
 
+type TocHeading = { level: number; id: string; text: string };
+type TocNode = TocHeading & { children: TocNode[] };
+
+function renderTocTree(headings: TocHeading[], tag: 'ol' | 'ul'): string {
+  const roots: TocNode[] = [];
+  const parents: TocNode[] = [];
+  for (const heading of headings) {
+    while (parents.length && parents[parents.length - 1].level >= heading.level) parents.pop();
+    const node: TocNode = { ...heading, children: [] };
+    const siblings = parents.at(-1)?.children ?? roots;
+    siblings.push(node);
+    parents.push(node);
+  }
+
+  function renderItem(node: TocNode): string {
+    let branch = '';
+    if (node.children.length) {
+      branch = `<${tag} class="toc-branch">${node.children.map(renderItem).join('')}</${tag}>`;
+    }
+    const arrow = '<svg aria-hidden="true" class="toc-marker" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
+    return `<li><a href="#${escapeHtml(node.id)}">${arrow}<span>${escapeHtml(node.text)}</span></a>${branch}</li>`;
+  }
+
+  return roots.map(renderItem).join('');
+}
+
 function injectToc(html: string): string {
   if (!html.includes('[[RAKSARA_TOC:')) return html;
-  const headings: Array<{ level: number; id: string; text: string }> = [];
+  const headings: TocHeading[] = [];
   const re = /<h([1-6])[^>]*\sid="([^"]*)"[^>]*>([\s\S]*?)<\/h[1-6]>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) {
@@ -456,25 +482,7 @@ function injectToc(html: string): string {
     const filtered = headings.filter((h) => h.level <= maxLevel);
     if (!filtered.length) return '';
     const tag = type === 'number' ? 'ol' : 'ul';
-    const minLevel = Math.min(...filtered.map((h) => h.level));
-    const bullets = ['•', '◦', '▪', '▸', '–', '·'];
-    const counters: Record<number, number> = {};
-    const items = filtered
-      .map((h) => {
-        const indent = (h.level - minLevel) * 16;
-        let marker: string;
-        if (type === 'number') {
-          counters[h.level] = (counters[h.level] || 0) + 1;
-          for (let l = h.level + 1; l <= 6; l++) counters[l] = 0;
-          let label = '';
-          for (let l = minLevel; l <= h.level; l++) label += (counters[l] || 0) + '.';
-          marker = label;
-        } else {
-          marker = bullets[(h.level - minLevel) % bullets.length];
-        }
-        return `<li style="padding-left:${indent}px"><span class="toc-marker">${marker}</span><a href="#${escapeHtml(h.id)}">${escapeHtml(h.text)}</a></li>`;
-      })
-      .join('');
+    const items = renderTocTree(filtered, tag);
     const contentId = `toc-content-${idx}`;
     return `<nav class="toc-block" data-open="true" aria-label="Table of contents"><div class="toc-head"><div class="toc-title">Table of Contents</div><button type="button" class="toc-toggle-btn" data-toc-target="${contentId}" aria-expanded="true" aria-label="Collapse table of contents"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 5.5l5 5 5-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="toc-content" id="${contentId}"><div class="toc-content-inner"><${tag} class="toc-list">${items}</${tag}></div></div></nav>`;
   });
@@ -504,7 +512,10 @@ function injectPanels(html: string, markedParse: (s: string) => string): string 
     const { type, content } = _panelStorage[parseInt(idxStr)] ?? { type: 'info', content: '' };
     const body = markedParse(restoreCode(content));
     const icon = PANEL_ICONS[type] ?? PANEL_ICONS.info;
-    return `<div class="panel panel-${type}" role="note"><span class="panel-icon">${icon}</span><div class="panel-body">${body}</div></div>`;
+    const titles: Record<string, string> = {
+      info: 'Information', note: 'Note', warning: 'Warning', error: 'Error', success: 'Success',
+    };
+    return `<div class="panel panel-${type}" role="note"><span class="panel-icon" aria-hidden="true">${icon}</span><div class="panel-body"><strong class="panel-title">${titles[type]}</strong>${body}</div></div>`;
   });
 }
 
@@ -674,7 +685,13 @@ function injectProgress(html: string): string {
       const tooltip = bar.text ? `<div class="rk-bar-tooltip">${escapeHtml(bar.text)}</div>` : '';
       return `<div class="rk-bar" style="left:${barPct.toFixed(2)}%">${marker}${tooltip}</div>`;
     }).join('');
-    return `<div class="rk-progress-wrap"><div class="rk-progress" style="${borderStyle}" data-pct="${pct.toFixed(2)}"><div class="rk-progress-track"><div class="rk-progress-fill" style="--rk-prog-color:${color}; --rk-prog-target:${pct.toFixed(2)}%" role="progressbar" aria-valuenow="${current}" aria-valuemin="0" aria-valuemax="${total}"></div>${barsHtml}</div></div><div class="rk-progress-label"><span class="rk-progress-current">${current}</span><span class="rk-progress-sep">/</span><span class="rk-progress-total">${total}</span></div></div>`;
+    const milestones = bars.filter((bar) => bar.text);
+    let details = '';
+    if (milestones.length) {
+      const entries = milestones.map((bar) => `<li>${bar.at} — ${escapeHtml(bar.text)}</li>`);
+      details = `<details class="rk-milestones"><summary>Milestones</summary><ul>${entries.join('')}</ul></details>`;
+    }
+    return `<div class="rk-progress-wrap"><strong>Progress</strong><div class="rk-progress" style="${borderStyle}" data-pct="${pct.toFixed(2)}"><div class="rk-progress-track"><div class="rk-progress-fill" style="--rk-prog-color:${color}; --rk-prog-target:${pct.toFixed(2)}%" role="progressbar" aria-label="Progress" aria-valuenow="${current}" aria-valuemin="0" aria-valuemax="${total}"></div>${barsHtml}</div></div><div class="rk-progress-label"><span class="rk-progress-current">${current}</span><span class="rk-progress-sep">/</span><span class="rk-progress-total">${total}</span></div>${details}</div>`;
   });
 }
 
@@ -972,6 +989,32 @@ function normalizeHighlightLanguage(raw: string): string {
     log: 'plaintext',
   };
   return aliases[lang] || lang;
+}
+
+function appendChartData(container: HTMLElement, data: { labels?: unknown[]; datasets?: { label?: string; data?: unknown[] }[] }) {
+  if (!Array.isArray(data.datasets)) return;
+  const details = document.createElement('details');
+  details.className = 'rk-chart-data';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Chart data';
+  details.append(summary);
+  for (const series of data.datasets) {
+    if (!Array.isArray(series.data)) continue;
+    const list = document.createElement('ul');
+    if (series.label) {
+      const title = document.createElement('strong');
+      title.textContent = series.label;
+      details.append(title);
+    }
+    series.data.forEach((point, index) => {
+      const item = document.createElement('li');
+      const label = data.labels?.[index] ?? index + 1;
+      item.textContent = `${label}: ${JSON.stringify(point)}`;
+      list.append(item);
+    });
+    details.append(list);
+  }
+  if (details.querySelector('li')) container.append(details);
 }
 
 /** Render all rk-chart-container elements with Chart.js (lazy-loads). */
@@ -1276,6 +1319,7 @@ export async function initCharts(container: HTMLElement): Promise<void> {
             .then((res) => (res.ok ? res.json() : Promise.reject()))
             .then((data) => {
               parsed.data = data;
+              appendChartData(el, data);
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               const chart = new (Chart as any)(shell.canvas, parsed);
               shell.bindChart(chart as { resize?: () => void });
@@ -1291,6 +1335,7 @@ export async function initCharts(container: HTMLElement): Promise<void> {
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const chart = new (Chart as any)(shell.canvas, parsed);
+        appendChartData(el, parsed.data);
         shell.bindChart(chart as { resize?: () => void });
       } catch {
         el.style.display = 'none';
@@ -1945,6 +1990,7 @@ function initCodeBlocks(container: HTMLElement): void {
     copy.type = 'button';
     copy.className = 'code-copy-btn';
     copy.title = 'Copy code';
+    copy.setAttribute('aria-label', 'Copy code');
     const copyIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-6A1.5 1.5 0 002 3.5v6A1.5 1.5 0 003.5 11H5" stroke="currentColor" stroke-width="1.3"/></svg>';
     const copiedIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     // Icon swap (copy \u2194 check) with the check drawing itself in on success.
@@ -2053,6 +2099,9 @@ function initChaptersTables(container: HTMLElement): void {
     block.querySelectorAll<HTMLElement>('.chapters-row-dir, .chapters-row-page, .chapters-row-child[data-slug]').forEach((row) => {
       row.tabIndex = 0;
       if (row.classList.contains('chapters-row-dir')) row.setAttribute('aria-expanded', 'false');
+      if (row.dataset.slug && window.location.pathname.replace(/\/$/, '') === `/blog/post/${row.dataset.slug}`) {
+        row.setAttribute('aria-current', 'page');
+      }
       row.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
       });

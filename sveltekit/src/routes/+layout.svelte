@@ -2,6 +2,8 @@
 	import './layout.css';
 	import './visual-polish.css';
 	import './heritage-glass.css';
+	import './component-polish.css';
+	import './archive-polish.css';
 	import './motion.css';
 	import './popup-motion.css';
 	import { popupMotion, sidebarDialog } from '$lib/popup-motion';

@@ -62,24 +62,26 @@
 		return decodeURIComponent(url.pathname.replace(/^\/gallery\/?/, '').replace(/\/$/, ''));
 	}
 
-	function openLightbox(item: GalleryItem, idx = 0, updateUrl = true) {
+	function viewItem(item: GalleryItem) {
+		if (!item.slug) {
+			openLightbox(item);
+			return;
+		}
+		// The slug route mounts its own gallery. Only that instance owns the dialog.
+		goto(`/gallery/${encodeURIComponent(item.slug)}/${location.search}`, { reset: false });
+	}
+
+	function openLightbox(item: GalleryItem) {
 		activeItem = item;
 		lightboxOpen = true;
-		carouselIdx = idx;
+		carouselIdx = 0;
 		descExpanded = false;
-
-		if (updateUrl && item.slug) {
-			const params = location.search;
-			goto(`/gallery/${encodeURIComponent(item.slug)}${params}`, {
-				reset: false
-			});
-		}
 	}
 
 	function closeLightbox(updateUrl = true) {
 		lightboxOpen = false;
 		if (updateUrl && location.pathname.startsWith('/gallery/')) {
-			goto(`/gallery${location.search}`, { reset: false });
+			goto(`/gallery/${location.search}`, { reset: false, replaceState: true });
 		}
 	}
 
@@ -112,7 +114,7 @@
 		const slug = activeSlugFromUrl();
 		if (slug) {
 			const item = gallery.find((g) => g.slug === slug);
-			if (item) openLightbox(item, 0, false);
+			if (item) openLightbox(item);
 		}
 		window.addEventListener('keydown', handleKey);
 		return () => window.removeEventListener('keydown', handleKey);
@@ -127,7 +129,7 @@
 			return;
 		}
 		const item = gallery.find((g) => g.slug === slug);
-		if (item && (!lightboxOpen || item.slug !== activeItem?.slug)) openLightbox(item, 0, false);
+		if (item && (!lightboxOpen || item.slug !== activeItem?.slug)) openLightbox(item);
 	});
 
 	function lightboxDialog(node: HTMLElement) {
@@ -263,14 +265,12 @@
 		{@const itemThumbSource = thumbSource(item)}
 		{@const itemThumbLqip = buildLqipStyle(itemThumbSource, imageManifest)}
 		<li class="gallery-card{isMulti ? ' multi-image' : ''}" style={itemThumbLqip}>
-			<div
+			<button
+				type="button"
 				class="gallery-card-img is-loading"
 				class:lqip-shown={!!itemThumbLqip}
 				style={itemThumbLqip}
-				role="button"
-				tabindex="0"
-				onclick={() => openLightbox(item)}
-				onkeydown={(e) => e.key === 'Enter' && openLightbox(item)}
+				onclick={() => viewItem(item)}
 				aria-label="View {item.title}"
 			>
 				{#if itemThumbSource}
@@ -280,11 +280,11 @@
 					/>
 				{/if}
 				{#if isMulti}
-					<div class="gallery-image-count">
+					<span class="gallery-image-count">
 						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1" width="9" height="9" rx="1.5"/><rect x="5" y="5" width="9" height="9" rx="1.5"/></svg>{count}
-					</div>
+					</span>
 				{/if}
-			</div>
+			</button>
 
 			<div class="gallery-card-info">
 				<div class="gallery-card-header">

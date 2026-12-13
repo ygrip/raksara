@@ -31,18 +31,22 @@ try {
       const first = wrappers.first();
       await first.locator('a').first().focus();
       await page.waitForTimeout(350);
-      const focusedCard = await first.locator(':scope > div').boundingBox();
+      const cardSelector = ':scope > :is(.portfolio-card, .home-info-card)';
+      const focusedCard = await first.locator(cardSelector).boundingBox();
       const focusedWrapper = await first.boundingBox();
       assert(Math.abs(focusedCard.width - focusedWrapper.width) < 1, 'focused card remains stationary');
       if (await wrappers.count() > 1) {
         const sibling = wrappers.nth(1);
-        const siblingCard = await sibling.locator(':scope > div').boundingBox();
+        const siblingCard = await sibling.locator(cardSelector).boundingBox();
         const siblingWrapper = await sibling.boundingBox();
         assert(Math.abs(siblingCard.width - siblingWrapper.width) < 1, 'sibling card does not shrink on focus');
       }
       await page.evaluate(() => document.activeElement.blur());
     }
     const featuredCard = grid.locator('.portfolio-card').first();
+    // Finish scrolling before sending the pointer event: scrolling releases tilt.
+    await featuredCard.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await featuredCard.hover();
     await page.waitForFunction(() => {
       const card = document.querySelector('.portfolio-grid .portfolio-card.is-tilt-active');

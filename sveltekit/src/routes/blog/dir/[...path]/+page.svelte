@@ -4,6 +4,7 @@
 	import { formatDate, humanize } from '$lib/utils';
 	import { buildLqipStyle, buildResponsiveAttrs } from '$lib/responsive-image';
 	import ShareCard from '$lib/components/ShareCard.svelte';
+	import PathBreadcrumb from '$lib/components/PathBreadcrumb.svelte';
 
 	let { data }: { data: PageData } = $props();
 	const dirPath = $derived(data.dirPath);
@@ -17,14 +18,14 @@
 		return `/blog/post/${slug}/`;
 	}
 
-	const MAX_CRUMBS = 3;
-	const allCrumbs = $derived(dirPath ? ['blog', ...dirPath.split('/').filter(Boolean)] : ['blog']);
-	let crumbsExpanded = $state(false);
-	const crumbs = $derived(
-		allCrumbs.length > MAX_CRUMBS && !crumbsExpanded
-			? [allCrumbs[0], null, ...allCrumbs.slice(-2)]
-			: allCrumbs
-	);
+	const directoryParts = $derived(dirPath.split('/').filter(Boolean));
+	const parentCrumbs = $derived([
+		{ title: 'Blog', href: '/blog' },
+		...directoryParts.slice(0, -1).map((part, index) => ({
+			title: humanize(part),
+			href: `/blog/dir/${directoryParts.slice(0, index + 1).join('/')}`,
+		})),
+	]);
 
 	let searchQuery = $state('');
 	type SortKey = 'latest' | 'oldest' | 'az' | 'za';
@@ -54,25 +55,12 @@
 	<meta name="description" content={`Explore ${(posts ?? []).length} posts in ${humanize(dirPath?.split('/').pop() ?? 'Blog')} on ${config?.hero_title ?? 'Raksara'}.`} />
 </svelte:head>
 
-<nav class="breadcrumbs" aria-label="breadcrumb">
-	{#each crumbs as crumb, i}
-		{#if crumb === null}
-			<span class="breadcrumb-sep">/</span>
-			<button class="breadcrumb-ellipsis" onclick={() => (crumbsExpanded = true)} aria-label="Show full breadcrumb">…</button>
-		{:else}
-			{#if i > 0}<span class="breadcrumb-sep">/</span>{/if}
-			{#if i === crumbs.length - 1}
-				<span class="breadcrumb-current">{humanize(crumb)}</span>
-			{:else}
-				<a href={crumb === 'blog' ? '/blog' : `/blog/dir/${allCrumbs.slice(1, allCrumbs.indexOf(crumb) + 1).join('/')}`}>{humanize(crumb)}</a>
-			{/if}
-		{/if}
-	{/each}
-</nav>
+<div class="directory-path">
+	<PathBreadcrumb parents={parentCrumbs} title={humanize(directoryParts.at(-1) ?? 'Blog')} heading />
+</div>
 
 <div class="page-header">
 	<div>
-		<h1 class="page-title">{humanize(dirPath?.split('/').pop() ?? 'Blog')}</h1>
 		<p class="page-subtitle">{(posts ?? []).length} post{(posts ?? []).length !== 1 ? 's' : ''}</p>
 	</div>
 	<ShareCard title={humanize(dirPath?.split('/').pop() ?? 'Blog')} author={config?.author} variant="directory" pageCount={(posts ?? []).length} pageLabel="post" itemTitles={sortedPosts.slice(0, 4).map((p) => p.title)} />
@@ -142,3 +130,7 @@
 		<div class="empty-state"><p>No posts found.</p></div>
 	{/if}
 </div>
+
+<style>
+	.directory-path { padding-bottom: 18px; border-bottom: 1px solid var(--hg-line-strong, var(--border-color)); }
+</style>

@@ -1807,68 +1807,135 @@ body {
 /* ── Portfolio Timeline ─────────────────────────────────── */
 
 .timeline {
+    --rail: 16px;
+    --gutter: 62px;
     position: relative;
-    padding-left: 36px;
+    padding-left: var(--gutter);
+    view-timeline-name: --project-list;
+}
+
+.timeline:empty { display: none; }
+
+.timeline::before, .timeline::after {
+    content: "";
+    position: absolute;
+    left: var(--rail);
+    top: 18px;
+    bottom: 8px;
+    transform: translateX(-50%);
+    pointer-events: none;
 }
 
 .timeline::before {
-    content: "";
-    position: absolute;
-    left: 7px;
-    top: 8px;
-    bottom: 8px;
-    width: 2px;
-    background: var(--border-color);
-    border-radius: 1px;
+    width: 9px;
+    border-inline: 1px solid var(--hg-line);
+    background:
+        repeating-linear-gradient(45deg, transparent 0 5px, var(--hg-rule) 5px 6px),
+        repeating-linear-gradient(-45deg, transparent 0 5px, var(--hg-rule) 5px 6px);
 }
 
 .timeline-year {
     position: relative;
-    margin-bottom: 12px;
+    z-index: 1;
+    margin-bottom: 28px;
 }
 
 .timeline-year-label {
-    font-size: 13px;
-    font-weight: 700;
-    font-family: var(--font-mono);
-    color: var(--accent);
-    padding: 4px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
     position: relative;
-    letter-spacing: 0.02em;
+    font: 650 28px/1.2 var(--hg-display);
+    color: var(--hg-accent-text);
+    margin-bottom: 18px;
 }
 
 .timeline-year-label::before {
     content: "";
     position: absolute;
-    left: -33px;
-    top: 8px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 3px var(--bg-base);
+    left: calc(var(--rail) - var(--gutter));
+    width: 14px;
+    height: 14px;
+    transform: translateX(-50%) rotate(45deg);
+    background: var(--hg-brass);
+    box-shadow: 0 0 0 4px var(--bg-base);
+}
+
+.timeline-year-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--hg-rule), transparent);
 }
 
 .timeline-item {
     position: relative;
-    margin-bottom: 12px;
+    margin-bottom: 24px;
+    view-timeline-name: --project;
 }
 
 .timeline-item::before {
     content: "";
     position: absolute;
-    left: -32px;
-    top: 24px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--border-color);
-    box-shadow: 0 0 0 3px var(--bg-base);
-    transition: background 0.2s ease;
+    left: calc(var(--rail) - var(--gutter));
+    top: 36px;
+    width: 26px;
+    height: 26px;
+    transform: translateX(-50%) rotate(45deg);
+    border-radius: 50% 0;
+    border: 1px solid var(--hg-brass);
+    color: var(--hg-brass);
+    background: radial-gradient(circle, currentColor 0 21%, var(--bg-base) 23% 39%, currentColor 41% 46%, var(--bg-base) 49%);
+    box-shadow: 0 0 0 4px var(--bg-base);
 }
 
-.timeline-item:hover::before {
-    background: var(--accent);
+.timeline-item:is(:hover, :focus-within)::before {
+    color: var(--hg-accent-text);
+    box-shadow: 0 0 18px var(--hg-rule);
+}
+
+/* Keep the rail fixed and the pointer tilt on the card. Only the surrounding
+   stage moves as it enters and leaves the center of the viewport. */
+@media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+        .timeline::after {
+            width: 2px;
+            background: var(--hg-brass);
+            box-shadow: 0 0 8px var(--hg-brass);
+            transform-origin: top;
+            animation: rail-fill linear both;
+            animation-timeline: --project-list;
+            animation-range: cover 0% cover 100%;
+        }
+        .timeline-item::before {
+            animation: eye-glow linear both;
+            animation-timeline: --project;
+        }
+        @media (min-width: 769px) {
+            .project-stage {
+                animation: project-depth linear both;
+                animation-timeline: --project;
+            }
+        }
+    }
+}
+
+@keyframes rail-fill {
+    from { scale: 1 0; }
+    to { scale: 1 1; }
+}
+@keyframes eye-glow {
+    38%, 62% { box-shadow: 0 0 0 3px var(--bg-base), 0 0 20px var(--hg-brass); }
+}
+@keyframes project-depth {
+    from { transform: perspective(1200px) rotateX(4deg) scale(.95); }
+    40%, 60% { transform: none; }
+    to { transform: perspective(1200px) rotateX(-4deg) scale(.95); }
+}
+
+@media (max-width: 768px) {
+    .timeline { --rail: 10px; --gutter: 32px; }
+    .timeline-item::before { width: 19px; height: 19px; }
 }
 
 .timeline .portfolio-card {

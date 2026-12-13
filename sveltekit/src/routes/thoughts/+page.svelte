@@ -116,8 +116,20 @@
 	{/each}
 </ul>
 
-<InfiniteScroll
-	{hasMore}
-	{remaining}
-	onLoadMore={loadNextPage}
-/>
+{#if sorted.length === 0}
+	<div class="empty-state" role="status">
+		{#if searchQuery.trim()}
+			<h3>No thoughts found</h3>
+			<p>Try a different search or clear your search.</p>
+			<button type="button" class="archive-reset" onclick={() => { searchQuery = ''; page = 1; }}>Clear search</button>
+		{:else}
+			<h3>No thoughts yet</h3>
+		{/if}
+	</div>
+{:else}
+	<InfiniteScroll
+		{hasMore}
+		{remaining}
+		onLoadMore={loadNextPage}
+	/>
+{/if}
