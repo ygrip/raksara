@@ -4,7 +4,6 @@
 	import './heritage-glass.css';
 	import './motion.css';
 	import './popup-motion.css';
-	import './tab-container.css';
 	import { popupMotion, sidebarDialog } from '$lib/popup-motion';
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
@@ -15,6 +14,7 @@
 	import { getGiscusConfig, resolveDefaultOgImage, resolveOgLocale } from '$lib/seo';
 	import { resolveAdsenseConfig, isAdsensePathEligible } from '$lib/advertising.js';
 	import { assetUrl } from '$lib/utils';
+	import { fetchLogoSvg } from '$lib/logo';
 	import { themeTokens, themeBootstrap } from '$lib/theme';
 	import { isTaxonomyPath, isIndexableTaxonomyPath } from '$lib/taxonomy.js';
 	import { isConfiguredNoindexPath } from '$lib/indexing.js';
@@ -356,8 +356,7 @@
 			// BL-014: SVG logo injection
 			if (config.logo) {
 				// Fetch and inject inline SVG to allow CSS colour overrides
-				fetch(assetUrl(config.logo))
-					.then((r) => (r.ok ? r.text() : Promise.reject()))
+				fetchLogoSvg(config.logo)
 					.then((svg) => {
 						const logoEl = document.getElementById('site-logo-img');
 						if (logoEl) logoEl.innerHTML = svg;
@@ -533,7 +532,6 @@
 	<meta name="mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<link rel="icon" type="image/svg+xml" href={`/favicon.svg${pwaAssetQuery}`} />
-	<link rel="icon" type="image/x-icon" href={`/favicon.ico${pwaAssetQuery}`} />
 	<link rel="apple-touch-icon" href={`/apple-touch-icon.png${pwaAssetQuery}`} />
 	<link rel="manifest" href={`/site.webmanifest${pwaAssetQuery}`} />
 	<!-- DNS prefetch / preconnect for third-party origins -->

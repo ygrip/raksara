@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from './gl';
 import { breast, contourDown, foldedWing, headPlumage, plumage, plumageMaterial, type Feather } from './plumage';
 
 type Wing = {

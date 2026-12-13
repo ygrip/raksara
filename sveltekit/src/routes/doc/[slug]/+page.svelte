@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../../article-route.css';
 	import { tick } from 'svelte';
 	import { initArticleFeatures } from '$lib/markdown';
 	import ContentFooter from '$lib/components/ContentFooter.svelte';

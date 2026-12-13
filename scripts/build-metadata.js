@@ -2502,6 +2502,22 @@ async function prerender(posts, thoughts, portfolio, gallery, config, imageManif
     }
     if (profilePage?.avatar) neededImages.add(normalizeManifestKey(profilePage.avatar));
     if (profilePage?.cover) neededImages.add(normalizeManifestKey(profilePage.cover));
+    const homepageFile = [
+      path.join(CONTENT_DIR, "homepage.yaml"),
+      path.join(CONTENT_DIR, "homepage.yml"),
+    ].find((f) => fs.existsSync(f));
+    if (homepageFile) {
+      try {
+        const hp = yaml.load(fs.readFileSync(homepageFile, "utf-8"));
+        if (Array.isArray(hp?.hero?.images)) {
+          for (const img of hp.hero.images) {
+            if (typeof img === "string") neededImages.add(normalizeManifestKey(img));
+          }
+        }
+      } catch {
+        // Handled by generateHomepageJson
+      }
+    }
     const homeImageManifest = {};
     for (const key of neededImages) {
       if (key && imageManifest && imageManifest[key]) {

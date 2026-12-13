@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '../article-route.css';
+	import '../profile-route.css';
 	import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
 	import { loadHeritageShader } from '$lib/heritage-shaders';
 	import type { PageData } from './$types';

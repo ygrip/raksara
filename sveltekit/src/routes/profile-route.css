@@ -1,0 +1,905 @@
+/* Route-only styles for /profile/. */
+@layer raksara-base {
+/* ── Profile hero (critical: prevents CLS before route styles load) ──────── */
+/* Without this, .profile-hero renders as a default block and the avatar img
+   renders at its 1150×1280 intrinsic size, both causing massive layout shifts
+   while route styles are still loading. */
+.profile-hero {
+    position: relative;
+    width: calc(100vw - var(--sidebar-width));
+    margin-left: calc(-50vw + 50% + var(--sidebar-width) / 2);
+    margin-right: calc(-50vw + 50% - var(--sidebar-width) / 2);
+    margin-top: 0;
+    padding-top: 0;
+    height: 420px;
+    overflow: hidden;
+}
+.profile-hero-bg,
+.profile-hero-skeleton,
+.profile-hero-overlay {
+    position: absolute;
+    inset: 0;
+}
+.profile-hero-share,
+.profile-hero-content {
+    position: absolute;
+}
+.profile-card {
+    position: relative;
+}
+.profile-card-share {
+    display: none;
+}
+.profile-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+}
+.profile-avatar {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+@media (max-width: 768px) {
+    #content:has(.profile-page-root) {
+        padding-top: 0;
+    }
+    .profile-hero {
+        width: 100vw;
+        margin-left: calc(-50vw + 50%);
+        margin-right: calc(-50vw + 50%);
+        margin-top: 0;
+        padding-top: 0;
+    }
+    .profile-hero-share.profile-share-desktop {
+        display: none;
+    }
+    .profile-card-share.profile-share-mobile {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 8;
+        display: flex;
+    }
+}
+
+/* END CRITICAL CSS */
+
+
+/* ── Profile Parallax Hero ───────────────────────────────── */
+
+.profile-hero {
+    position: relative;
+    --profile-hero-focus-width: min(720px, calc(100vw - var(--sidebar-width) - 100px));
+    width: calc(100vw - var(--sidebar-width));
+    margin-left: calc(-50vw + 50% + var(--sidebar-width) / 2);
+    margin-right: calc(-50vw + 50% - var(--sidebar-width) / 2);
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    height: 420px;
+    overflow: hidden;
+}
+
+.profile-hero-bg {
+    position: absolute;
+    inset: 0;
+    background-color: var(--bg-secondary);
+    --profile-hero-image: none;
+    transform: translateZ(0);
+    transition: transform 0.1s linear;
+}
+
+.profile-hero-bg::before,
+.profile-hero-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.profile-hero-bg::before {
+    /* Uses a dedicated LQIP variable — injected as inline style at build time.
+       Falls back to the full --profile-hero-image only if LQIP is absent. */
+    background-image: var(--profile-hero-image-blur, var(--profile-hero-image));
+    inset: -24px;
+    background-size: cover;
+    filter: blur(22px) saturate(1.05);
+    transform: scale(0.9);
+    opacity: 0.9;
+    -webkit-mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 1) 0,
+        rgba(0, 0, 0, 1) calc(50% - (var(--profile-hero-focus-width) / 2) - 18px),
+        rgba(0, 0, 0, 0) calc(50% - (var(--profile-hero-focus-width) / 2) + 28px),
+        rgba(0, 0, 0, 0) calc(50% + (var(--profile-hero-focus-width) / 2) - 28px),
+        rgba(0, 0, 0, 1) calc(50% + (var(--profile-hero-focus-width) / 2) + 18px),
+        rgba(0, 0, 0, 1) 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 1) 0,
+        rgba(0, 0, 0, 1) calc(50% - (var(--profile-hero-focus-width) / 2) - 18px),
+        rgba(0, 0, 0, 0) calc(50% - (var(--profile-hero-focus-width) / 2) + 28px),
+        rgba(0, 0, 0, 0) calc(50% + (var(--profile-hero-focus-width) / 2) - 28px),
+        rgba(0, 0, 0, 1) calc(50% + (var(--profile-hero-focus-width) / 2) + 18px),
+        rgba(0, 0, 0, 1) 100%
+    );
+}
+
+.profile-hero-bg::after {
+    background-image: var(--profile-hero-image);
+    background-size: var(--profile-hero-focus-width) auto;
+}
+
+.profile-hero-bg:not(.loaded) {
+    background-image: none !important;
+}
+
+.profile-hero-skeleton {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-glass);
+    z-index: 0;
+    transition: opacity 0.5s ease;
+    animation: shimmerOpacity 1.5s ease-in-out infinite;
+}
+
+.profile-hero-skeleton.hidden {
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+}
+
+.profile-hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.2) 40%,
+        rgba(0, 0, 0, 0.6) 100%
+    );
+    z-index: 1;
+}
+
+.profile-hero-share {
+    position: absolute;
+    top: 28px;
+    left: 50%;
+    width: var(--profile-hero-focus-width);
+    transform: translateX(-50%);
+    display: flex;
+    justify-content: flex-end;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.profile-hero-share .share-btn {
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: white;
+    pointer-events: auto;
+}
+
+.profile-hero-share .share-btn:hover {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: white;
+}
+
+.profile-hero-content {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: var(--profile-hero-focus-width);
+    transform: translateX(-50%);
+    padding: 32px 0 110px;
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    z-index: 2;
+}
+
+.profile-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: var(--bg-glass);
+    will-change: transform;
+}
+
+.profile-avatar-wrap.loaded {
+    animation: none;
+}
+
+.profile-avatar-wrap.loaded {
+    animation: none;
+    background: none;
+}
+
+.profile-avatar {
+    position: relative;
+    z-index: 1;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    object-fit: cover;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.profile-avatar-wrap.loaded > .profile-avatar {
+    opacity: 1;
+}
+
+.profile-avatar-wrap.loaded::before,
+.profile-avatar-wrap.loaded::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 2.5px solid color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.profile-avatar-wrap.loaded::before {
+    animation: avatarRipple 2.8s ease-out infinite;
+}
+
+.profile-avatar-wrap.loaded::after {
+    animation: avatarRipple 2.8s ease-out 1.4s infinite;
+}
+
+.profile-avatar-wrap.loaded .profile-avatar {
+    animation: avatarPulse 3s ease-in-out infinite;
+}
+
+@keyframes avatarRipple {
+    0% {
+        transform: scale(1);
+        opacity: 0.7;
+    }
+    60% {
+        transform: scale(1.22);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1.22);
+        opacity: 0;
+    }
+}
+
+@keyframes avatarPulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.04);
+    }
+}
+
+.profile-info {
+    position: relative;
+    z-index: 1;
+}
+
+.profile-info::before {
+    content: "";
+    position: absolute;
+    inset: -20px -28px;
+    background: rgba(0, 0, 0, 0.45);
+    filter: blur(32px);
+    border-radius: 20px;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.profile-info h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: white;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6), 0 0 40px rgba(0, 0, 0, 0.4);
+}
+
+.profile-role {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.95);
+    margin-top: 4px;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
+.profile-links {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.profile-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    background: rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    border-radius: 999px;
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    transition: var(--transition-hover);
+}
+
+.profile-links a:hover {
+    background: rgba(255, 255, 255, 0.35);
+    border-color: rgba(255, 255, 255, 0.55);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Profile Metadata Chips ─────────────────────────────── */
+
+.profile-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 24px;
+    margin-bottom: 32px;
+    padding: 16px 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+}
+
+.profile-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-glass);
+    border-radius: 999px;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 1px 4px var(--shadow-color);
+    transition: var(--transition-hover);
+}
+
+.profile-meta-chip .meta-label {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.profile-meta-chip.has-link:hover {
+    color: var(--accent);
+    border-color: var(--accent-border);
+    background: var(--accent-subtle);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 10px var(--shadow-color);
+}
+
+}
+
+@layer raksara-polish {
+/* ── Profile: full-width blur + centered identity card ───── */
+.profile-hero {
+    height: 560px;
+    margin-top: 0;
+    padding-top: 0;
+    isolation: isolate;
+    background: var(--bg-secondary);
+}
+
+.profile-hero-bg {
+    z-index: 0;
+    overflow: hidden;
+    filter: saturate(1.08) contrast(1.02);
+}
+
+.profile-hero-bg::before {
+    inset: -48px;
+    background-image: var(--profile-hero-image-blur, var(--profile-hero-image));
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    filter: blur(30px) saturate(1.18);
+    transform: scale(1.12);
+    opacity: 1;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+.profile-hero-bg::after {
+    inset: 0;
+    background-image: var(--profile-hero-image);
+    background-position: center 38%;
+    background-repeat: no-repeat;
+    background-size: cover;
+    opacity: 0.78;
+    filter: saturate(1.04);
+}
+
+.profile-hero::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background-image: var(--dot-pattern);
+    background-size: var(--dot-gap) var(--dot-gap);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 78%, transparent 100%);
+    opacity: 0.5;
+    animation: dotGridDrift 26s linear infinite, dotGridBreathe 7s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+.profile-hero::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: -24% -8%;
+    background:
+        radial-gradient(circle at 18% 36%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 32%),
+        radial-gradient(circle at 82% 40%, color-mix(in srgb, var(--gradient-3) 16%, transparent), transparent 34%),
+        linear-gradient(112deg, transparent 30%, rgb(255 255 255 / 0.07) 48%, transparent 64%);
+    animation: profileLightSweep 11s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+.profile-hero-overlay {
+    z-index: 3;
+    background:
+        linear-gradient(to bottom, transparent 72%, var(--bg-base) 100%),
+        radial-gradient(circle at 50% 58%, transparent 0 23%, rgb(4 8 13 / 0.12) 54%, rgb(4 8 13 / 0.42) 100%),
+        linear-gradient(to bottom, rgb(4 8 13 / 0.04) 0%, rgb(4 8 13 / 0.15) 46%, rgb(4 8 13 / 0.68) 100%);
+}
+
+
+/* Render the existing Fireflies.svelte layer over the profile cover,
+   beneath the identity card and share controls. Hero overflow clips the
+   worker canvas and DOM fallback to the image, not the rest of the page. */
+#app .profile-hero > .fireflies-layer {
+    z-index: 4;
+}
+
+.profile-hero-share {
+    top: 28px;
+    z-index: 8;
+    width: min(64rem, calc(100% - 56px));
+}
+
+.profile-hero-share .share-btn {
+    min-height: 42px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    border-color: color-mix(in srgb, var(--accent) 28%, rgb(255 255 255 / 0.22));
+    background:
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+        rgb(12 18 27 / 0.62);
+    color: white;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 10px 28px rgb(0 0 0 / 0.2);
+    backdrop-filter: blur(18px) saturate(1.18);
+    -webkit-backdrop-filter: blur(18px) saturate(1.18);
+}
+
+.profile-card-share {
+    display: none;
+}
+
+.profile-hero-content {
+    z-index: 6;
+    left: 50%;
+    bottom: 50%;
+    width: min(64rem, calc(100% - 56px));
+    padding: 0;
+    transform: translate(-50%, 50%);
+    display: flex;
+    justify-content: center;
+    animation: profileCardIn 760ms var(--ease-smooth-out) both;
+}
+
+.profile-card {
+    position: relative;
+    width: min(100%, 820px);
+    min-height: 178px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(20px, 3vw, 34px);
+    padding: clamp(20px, 3vw, 28px);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / 0.18));
+    border-radius: 30px;
+    background:
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent 56%),
+        linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, rgb(10 16 24 / 0.58)), rgb(10 16 24 / 0.5));
+    backdrop-filter: blur(26px) saturate(1.24);
+    -webkit-backdrop-filter: blur(26px) saturate(1.24);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.15),
+        0 26px 72px rgb(0 0 0 / 0.24),
+        0 0 0 1px color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.profile-avatar-wrap {
+    width: 142px;
+    height: 142px;
+}
+
+.profile-avatar {
+    width: 142px;
+    height: 142px;
+    border: 3px solid rgb(255 255 255 / 0.40);
+    box-shadow:
+        0 18px 46px rgb(0 0 0 / 0.36),
+        0 0 0 7px rgb(255 255 255 / 0.065),
+        0 0 46px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.profile-avatar-wrap.loaded::before,
+.profile-avatar-wrap.loaded::after {
+    inset: -10px;
+    border-width: 1.5px;
+    border-color: color-mix(in srgb, var(--accent) 66%, white 10%);
+}
+
+.profile-avatar-wrap.loaded::before {
+    animation: avatarRipple 3.2s ease-out infinite;
+}
+
+.profile-avatar-wrap.loaded::after {
+    animation: avatarRipple 3.2s ease-out 1.6s infinite;
+}
+
+.profile-avatar-wrap.loaded .profile-avatar {
+    animation: profileAvatarFloat 5.4s ease-in-out infinite;
+}
+
+.profile-info {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+}
+
+.profile-info::before {
+    display: none;
+}
+
+.profile-info h1 {
+    margin: 0;
+    font-size: clamp(32px, 4vw, 46px);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+}
+
+.profile-role {
+    margin-top: 9px;
+    font-size: 15px;
+    color: rgb(255 255 255 / 0.86);
+}
+
+.profile-links {
+    margin-top: 16px;
+    gap: 8px;
+}
+
+.profile-links a {
+    min-height: 39px;
+    padding: 7px 12px;
+    border-radius: 13px;
+    background: rgb(255 255 255 / 0.09);
+    border-color: rgb(255 255 255 / 0.19);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10);
+}
+
+.profile-links a:hover {
+    background: color-mix(in srgb, var(--accent) 18%, rgb(255 255 255 / 0.11));
+    border-color: color-mix(in srgb, var(--accent) 46%, white 20%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.16),
+        0 10px 24px rgb(0 0 0 / 0.22),
+        0 0 24px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.profile-body-shell {
+    width: min(100%, 68rem);
+    margin: 0 auto;
+}
+
+.profile-metadata {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 9px;
+    margin: 24px 0 34px;
+    padding: 12px;
+    border-color: var(--punakawan-glass-border);
+    border-radius: 24px;
+    background:
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 52%),
+        var(--punakawan-glass);
+    backdrop-filter: blur(18px) saturate(1.14);
+    -webkit-backdrop-filter: blur(18px) saturate(1.14);
+    box-shadow: var(--card-shadow), inset 0 1px 0 color-mix(in srgb, white 38%, transparent);
+}
+
+.profile-meta-chip {
+    width: 100%;
+    min-height: 46px;
+    justify-content: flex-start;
+    padding: 8px 11px;
+    border-radius: 13px;
+    background: var(--punakawan-glass-strong);
+    border-color: color-mix(in srgb, var(--accent) 14%, var(--border-color));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent);
+}
+
+.profile-body-shell .article-body {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+}
+
+.profile-skills-panel {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin: 3rem 0;
+    padding: clamp(20px, 3vw, 30px);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-color));
+    border-radius: 26px;
+    background:
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 54%),
+        var(--punakawan-glass);
+    backdrop-filter: blur(18px) saturate(1.12);
+    -webkit-backdrop-filter: blur(18px) saturate(1.12);
+    box-shadow:
+        var(--card-shadow),
+        inset 0 1px 0 color-mix(in srgb, white 38%, transparent);
+}
+
+.profile-skills-panel::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-image:
+        linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.62;
+    mask-image: radial-gradient(ellipse 70% 64% at 100% 0%, #000 0%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 64% at 100% 0%, #000 0%, transparent 78%);
+}
+
+.profile-skills-panel > h2:first-child {
+    margin-top: 0;
+    font-size: clamp(24px, 3vw, 31px);
+}
+
+.profile-skills-panel > h3 {
+    margin-top: 1.6rem;
+    margin-bottom: 0.8rem;
+    color: var(--text-primary);
+}
+
+.profile-skills-panel .rk-grid {
+    gap: 10px 18px !important;
+    margin: 0.9rem 0 1.6rem;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border-color));
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--bg-glass-heavy) 88%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
+}
+
+.profile-skills-panel .rk-grid > p {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.profile-skills-panel .rk-progress-wrap {
+    margin: 8px 0;
+}
+
+.profile-skills-panel > ul {
+    margin: 0.55rem 0 1.25rem;
+    padding: 14px 16px 14px 2.1rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--border-color));
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--bg-glass-heavy) 84%, transparent);
+}
+
+@keyframes dotGridDrift {
+    to { background-position: var(--dot-gap) var(--dot-gap); }
+}
+
+@keyframes dotGridBreathe {
+    from { opacity: 0.32; }
+    to { opacity: 0.58; }
+}
+
+@keyframes profileLightSweep {
+    0% { transform: translate3d(-2%, -1%, 0) scale(0.98); opacity: 0.72; }
+    100% { transform: translate3d(2%, 2%, 0) scale(1.04); opacity: 1; }
+}
+
+@keyframes profileCardIn {
+    from { opacity: 0; transform: translate(-50%, 54%) scale(0.97); }
+    to { opacity: 1; transform: translate(-50%, 50%) scale(1); }
+}
+
+@keyframes profileAvatarFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.012); }
+}
+
+/* ── Profile carousel: always-visible, prominent prev/next ───────── */
+.content-carousel-btn {
+    width: var(--carousel-btn-size, 2.9rem);
+    height: var(--carousel-btn-size, 2.9rem);
+    opacity: 1;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-color));
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-glass-heavy));
+    color: var(--accent);
+    backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    box-shadow:
+        0 10px 26px var(--shadow-color),
+        0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent),
+        inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
+}
+
+.content-carousel-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.2;
+}
+
+.content-carousel-btn:hover,
+.content-carousel-btn:focus-visible {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #04120b;
+    box-shadow:
+        0 12px 30px var(--accent-glow),
+        0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.content-carousel-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.content-carousel-prev { left: 0.5rem; }
+.content-carousel-next { right: 0.5rem; }
+
+/* The stage's edge-fade mask also faded the buttons (a child's mask can't undo
+   its parent's). Union the fade with opaque discs exactly where the buttons sit. */
+.content-carousel-stage {
+    --carousel-btn-size: 2.9rem;
+    --carousel-btn-inset: 0.5rem;
+    --carousel-btn-mask: radial-gradient(circle closest-side, #000 calc(100% - 1px), transparent);
+    -webkit-mask-image:
+        var(--carousel-btn-mask),
+        var(--carousel-btn-mask),
+        linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-image:
+        var(--carousel-btn-mask),
+        var(--carousel-btn-mask),
+        linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    -webkit-mask-size: var(--carousel-btn-size) var(--carousel-btn-size), var(--carousel-btn-size) var(--carousel-btn-size), 100% 100%;
+    mask-size: var(--carousel-btn-size) var(--carousel-btn-size), var(--carousel-btn-size) var(--carousel-btn-size), 100% 100%;
+    -webkit-mask-position: left var(--carousel-btn-inset) top 50%, right var(--carousel-btn-inset) top 50%, 0 0;
+    mask-position: left var(--carousel-btn-inset) top 50%, right var(--carousel-btn-inset) top 50%, 0 0;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    mask-composite: add;
+}
+
+@media (max-width: 640px) {
+    .content-carousel-stage {
+        --carousel-btn-size: 2.5rem;
+    }
+}
+
+/* ── Profile metadata: label-over-value tiles ─────────────────────── */
+.profile-metadata {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+    gap: 10px;
+    padding: 10px;
+}
+
+.profile-meta-chip {
+    position: relative;
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-height: 64px;
+    padding: 11px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border-color));
+    border-radius: 16px;
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+    text-decoration: none;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.profile-meta-chip .meta-label {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+[data-theme="light"] .profile-meta-chip .meta-label {
+    color: color-mix(in srgb, var(--accent) 65%, #0b1611);
+}
+
+.profile-meta-chip.has-link::after {
+    content: "↗";
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    color: var(--accent);
+    font-size: 13px;
+}
+
+.profile-meta-chip.has-link:hover {
+    transform: translateY(-2px);
+    color: var(--text-primary);
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border-color));
+    background: color-mix(in srgb, var(--accent) 10%, var(--punakawan-glass-strong));
+}
+
+@media (max-width: 768px) {
+    .profile-metadata {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Odd count: let the last tile span the row instead of leaving a hole. */
+    .profile-meta-chip:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 380px) {
+    .profile-metadata {
+        grid-template-columns: 1fr;
+    }
+}
+
+}

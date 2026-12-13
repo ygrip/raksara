@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from './gl';
 
 const { sin, cos, PI: pi } = Math;
 

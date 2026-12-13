@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from './gl';
 import { buildLaras } from './laras';
 import { chipDuration, type ChipLift } from './chips';
 export interface Pose {

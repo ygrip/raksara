@@ -23,7 +23,11 @@
 	const hero         = $derived(homePageConfig?.hero);
 	const heroTitle    = $derived(hero?.title ?? config?.hero_title ?? config?.title ?? '');
 	const heroSubtitle = $derived(hero?.subtitle ?? config?.hero_subtitle ?? config?.description ?? '');
-	const heroImages = $derived(dotFieldImages(hero?.images));
+	const heroImages = $derived(
+		dotFieldImages(hero?.images).map((src) =>
+			buildResponsiveAttrs(src, imageManifest, { maxWidth: 320, includeOriginal: false }).src
+		)
+	);
 	let heroVisual: HTMLDivElement | null = $state(null);
 	let homeHero: HTMLElement | null = null;
 	let DotField: any = $state(null);

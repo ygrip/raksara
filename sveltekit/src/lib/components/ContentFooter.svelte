@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { assetUrl } from '$lib/utils';
+  import { fetchLogoSvg } from '$lib/logo';
   interface FooterLink {
     label: string;
     href: string;
@@ -33,8 +33,7 @@
     if (!source) return;
 
     let cancelled = false;
-    fetch(assetUrl(source))
-      .then((response) => (response.ok ? response.text() : Promise.reject()))
+    fetchLogoSvg(source)
       .then((svg) => {
         if (!cancelled) logoSvg = svg;
       })
