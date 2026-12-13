@@ -2,8 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import { command, localDestinations, reveal, sections, type Destination } from './commands';
-	import { type Match, restoreSemantic, semantic, toggleSemantic } from './semantic.svelte';
+	import { type Match, semantic } from './semantic.svelte';
+	import { localAnswers, restoreLevel, synthesize } from './capability.svelte';
 	import { contentLinks, highlightText, publicPath, scrollPage } from './page-actions';
+	import { withContext } from './context';
 	import { evidence, type Evidence } from './evidence';
 	import { rankedSearch } from './rank';
 	import { requestReadingMode } from '$lib/reading-mode';
@@ -180,7 +182,7 @@
 		if (box) align();
 	});
 	onMount(() => {
-		void restoreSemantic();
+		void restoreLevel();
 		align();
 		input?.focus({ preventScroll: true });
 		const observer = new ResizeObserver(align);
@@ -257,7 +259,17 @@
 				break;
 			case 'theme': chooseTheme(action.mode); break;
 			case 'page': void navigate(action.href); break;
-			case 'result': void navigate(results[action.index]?.href); break;
+			case 'result': {
+				const links = [...box.querySelectorAll<HTMLAnchorElement>('a[data-result]')].filter(node => node.getClientRects().length);
+				const link = links[action.index];
+				if (!link) respond('Choose one of the visible results.', false);
+				else if (link.target === '_blank') link.click();
+				else void navigate(link.getAttribute('href') ?? undefined);
+				break;
+			}
+			case 'ambiguous':
+				respond('Which section? ' + action.labels.join(' · '));
+				break;
 			case 'element': void navigate(contentLinks()[action.index]?.href); break;
 			case 'heading': jump(action.node); break;
 			case 'highlight':
@@ -280,7 +292,7 @@
 	}
 	async function ask(question: string) {
 		actions = false;
-		const text = question.trim();
+		const text = withContext(question.trim(), sources);
 		if (!text) return;
 		voice.stop();
 		const request = ++sequence;
@@ -311,26 +323,28 @@
 		answer = 'Looking through the site…';
 		onMood('Reading');
 		try {
-			const hits = await rankedSearch(terms, preview => {
-				if (request === sequence) results = preview.slice(0, 3);
-			});
+			const hits = await rankedSearch(terms, undefined, text);
 			if (request !== sequence) return;
 			if (action.type === 'open') {
 				const exact = hits.filter(hit => hit.title.toLowerCase() === terms.toLowerCase());
 				if (exact.length === 1) return navigate(exact[0].href);
 			}
-			results = hits.slice(0, 3);
 			const data = await evidence(text, hits, destinations).catch(error => {
 				console.warn('[Aksa] Source details unavailable', error);
 			});
 			if (request !== sequence) return;
-			if (data && (data.citations.length || data.links.length)) sources = data;
-			const best = sources?.links[0];
-			if (best && best.kind === 'Account') respond(`${best.source.title} lists ${best.label}.`);
-			else if (best) respond(`Related links for “${terms}”:`);
-			else if (sources?.citations.length) respond(`Here’s what the site says about “${terms}”.`);
-			else if (results.length) respond(`Here’s what I found for “${terms}”.`);
-			else respond('I couldn’t find that on this site. Try a shorter topic or “open portfolio”.', false);
+			if (data && (data.citations.length || data.links.length)) {
+				if (localAnswers.enabled) answer = 'Checking published passages on this device…';
+				const generated = await synthesize(text, data);
+				if (request !== sequence) return;
+				results = hits.slice(0, 3);
+				sources = { ...data, generated: Boolean(generated) };
+				respond(generated ?? data.message);
+			} else {
+				results = hits.slice(0, 3);
+				if (results.length) respond(`Here’s what I found for “${terms}”.`);
+				else respond('I couldn’t find that on this site. Try a shorter topic or “open portfolio”.', false);
+			}
 		} catch (error) {
 			if (request !== sequence) return;
 			console.warn('[Aksa] Search unavailable', error);
@@ -393,24 +407,14 @@
 				<button aria-pressed={sound} onclick={toggleSound} disabled={quiet}>Sound {#if sound}on{:else}off{/if}</button>
 				<button aria-pressed={quiet} onclick={toggleQuiet}>Quiet mode</button>
 			</div>
-			{#if semantic.installed}
-				<div class="smart-controls">
-					<button class="smart-toggle" role="switch" aria-label="Smarter search" aria-checked={semantic.enabled} disabled={semantic.removing} onclick={toggleSemantic}>
-						<span>Smarter search</span>
-						<span class="switch" aria-hidden="true">{#if semantic.enabled}On{:else}Off{/if}</span>
-					</button>
-					<button class="tool" onclick={smarter} aria-label="Smarter search settings" title="Smarter search settings" aria-haspopup="dialog">
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M10 2h4l.6 2.5 2 .9 2.3-1.2 2.8 3-1.3 2.1.8 2.1 1.8.6v3l-2.4.7-.9 1.9.8 2-3 2-2-1.4-2 .5-.8 2h-3l-.6-2.5-2-.9-2.3 1.2-2.7-3 1.3-2.1-.8-2.1L1 12.5V9.6l2.4-.7.9-2-1-2 3-2 2 1.4 1-.2Z" transform="translate(1.2 1.2) scale(.9)"/>
-							<circle cx="12" cy="12" r="3.4"/>
-						</svg>
-					</button>
-				</div>
-			{:else}
-				<button class="smarter" aria-haspopup="dialog" onclick={smarter}>
-					Smarter search {#if semantic.loading}· {semantic.status}{:else}· Optional{/if}
-				</button>
-			{/if}
+			<button class="smarter" aria-haspopup="dialog" onclick={smarter}>
+				Smarter search ·
+				{#if localAnswers.loading}Qwen3 {localAnswers.progress}%
+				{:else if semantic.loading}{semantic.status}
+				{:else if localAnswers.enabled}Local answers
+				{:else if semantic.enabled}Related search
+				{:else}Basic{/if}
+			</button>
 		{/if}
 		{#if readingAnswer}
 			<div class="adjust" role="group" aria-label="Reading controls">
@@ -431,7 +435,10 @@
 				{@render closeButton()}
 			</div>
 		{/if}
-		<div class="response" role="status">{answer}</div>
+		<div class="response" role="status">
+			{#if sources?.generated}<small>Local AI · Check the sources</small><br />{/if}
+			{answer}
+		</div>
 		{#if choices.length}
 			<div class="actions" role="group" aria-label="Sort this page">
 				{#each choices as choice}
@@ -445,18 +452,32 @@
 				<button onclick={() => chooseTheme('dark')}>Dark mode</button>
 			</div>
 		{/if}
+		{#snippet fallback()}
+			{#each results as link, index (link.href)}
+				<a data-result href={link.href}>{index + 1}. {link.title}</a>
+			{:else}
+				{#each sources?.citations ?? [] as item}
+					<a data-result href={item.href}>{item.title}</a>
+				{/each}
+			{/each}
+		{/snippet}
 		{#if sources}
 			{#key sources}
-				{#await import('./Answer.svelte') then module}
-					<module.default data={sources} />
-				{:catch error}
-					<p role="status">Interactive preview unavailable. Open a result below.</p>
-				{/await}
+				<svelte:boundary>
+					{#await import('./Answer.svelte') then module}
+						<module.default data={sources} onFailure={() => {
+							sources = undefined;
+							answer = 'Related pages';
+						}} />
+					{:catch}
+						{@render fallback()}
+					{/await}
+					{#snippet failed()}{@render fallback()}{/snippet}
+				</svelte:boundary>
 			{/key}
+		{:else}
+			{@render fallback()}
 		{/if}
-		{#each results as link, index (link.href)}
-			<a href={link.href}>{index + 1}. {link.title}<small>{link.score}/100 relevance</small></a>
-		{/each}
 		{#if searchTerm}<button class="more" onclick={search}>Open site search →</button>{/if}
 		{#if summary}<LocalSummary {headings} {jump} onMood={value => {
 			if (value === 'Proud') reactToAnswer(true);
@@ -522,22 +543,14 @@
 	.voice-note:not(:empty){margin:8px 0;line-height:1.55;font-size:1rem}
 	.thought form button{flex-shrink:0}
 	.smarter{width:100%;min-height:44px}
-	.smart-controls{display:flex;align-items:center;gap:8px;border-top:1px solid var(--hg-rule);padding-block:8px}
-	.thought .smart-toggle{flex:1;justify-content:space-between;gap:8px;min-height:50px;text-align:left;font-size:1rem;font-weight:600;line-height:1.35}
-	.switch{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;padding:4px 9px 4px 4px;border:1px solid currentColor;border-radius:99px;font-size:.875rem;line-height:1.3;color:var(--text-primary);background:var(--hg-paper)}
-	.switch::before{content:'';width:22px;height:22px;border-radius:50%;background:currentColor}
-	[aria-checked=true] .switch{flex-direction:row-reverse;color:var(--hg-paper);background:var(--hg-accent-text);padding-inline:10px 4px}
-	@media(forced-colors:active){.switch::before{background:ButtonText;forced-color-adjust:none}}
 	.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 0;border-top:1px solid var(--border-color)}
 	.thought.reading-answer{width:430px;font-size:1rem;line-height:1.6;scroll-padding-top:60px}
 	.thought.wide{width:740px;font-size:1.125rem;padding-inline:clamp(14px,4vw,32px);height:92dvh}
 	.adjust{position:sticky;top:-10px;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--hg-rule);padding-block:6px;margin-bottom:10px}
 	.response:not(:empty){margin:6px 0 10px}
 	.thought.reading-answer a{flex-wrap:wrap;column-gap:8px}
-	.thought.reading-answer small{font-size:.85em}
 	@media(max-height:420px){.adjust{position:static}}
 	.thought a,.thought .heading,.thought .more{display:flex;justify-content:flex-start;text-align:left;width:100%;padding:8px 4px;border-top:1px solid var(--border-color);border-radius:0}
-	a small{margin-left:auto;padding-left:8px;font-size:12px;color:var(--text-secondary)}
 	.thought .more,.thought .back{color:var(--accent-hover)}
 	.thought .back{margin-left:-8px}
 	@media(prefers-reduced-motion:no-preference){

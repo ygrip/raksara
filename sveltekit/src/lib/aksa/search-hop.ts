@@ -1,13 +1,13 @@
-// The search panel starts at 12vh. Keep the toes on its rim, independently
-// of the results height, without moving the input or delaying modal focus.
-export function searchHop(node: HTMLElement, arriving: boolean, side: number) {
+// Retain the measured rim through the return animation, after the panel unmounts.
+export function searchHop(node: HTMLElement, arriving: boolean, side: number, rim: number) {
+	const top = rim || innerHeight * 0.12;
 	const rect = node.getBoundingClientRect();
-	const size = Math.min(104, innerHeight * 0.12);
+	const size = Math.min(104, top);
 	const center = innerWidth / 2 + side * Math.min(innerWidth * 0.24, 165);
 	const dx = center - rect.left - rect.width / 2;
 	let toes = rect.width * 0.79;
 	if (node.matches('.perched,.grounded')) toes = rect.height;
-	const dy = innerHeight * 0.12 - rect.top - toes;
+	const dy = top - rect.top - toes;
 	const scale = size / rect.width;
 	function pose(x: number, y: number, rotation: number, squash = 1) {
 		return `translate(${x}px,${y}px) rotate(${rotation}deg) scale(${scale},${scale * squash})`;

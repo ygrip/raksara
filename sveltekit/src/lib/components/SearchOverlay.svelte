@@ -109,7 +109,7 @@
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<button type="button" class="search-result-item" onclick={() => handleResultClick(r.href)}>
 							<div class="search-result-title">{r.title}</div>
-							<div class="search-result-meta">{r.section}{#if r.category} · {r.category}{/if} · {r.score}/100 relevance</div>
+							<div class="search-result-meta">{r.section}{#if r.category} · {r.category}{/if}</div>
 						</button>
 					{/each}
 				{:else if query.length >= 2}

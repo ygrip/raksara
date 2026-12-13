@@ -401,12 +401,17 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
   #app .home-section-links .home-links-list { grid-template-columns: 1fr; }
 }
 #app :is(.post-card, .portfolio-card, a.home-info-card-link, .home-link-item, .gallery-window):hover { border-color: var(--hg-line); box-shadow: var(--card-shadow-hover), var(--hg-rim); }
-/* List thumbnails meet the card's left edge; the edge against the text stays square. */
-#app .post-card-thumb { border-radius: var(--hg-radius-card) 0 0 var(--hg-radius-card); }
+/* Fade the entire image well, including its placeholder, into the actual glass. */
+#app .post-card-thumb {
+  --cover-direction: to right;
+  mask-image: linear-gradient(var(--cover-direction), black 56%, rgb(0 0 0 / .94) 65%, rgb(0 0 0 / .55) 81%, transparent);
+  border-radius: var(--hg-radius-card) 0 0 var(--hg-radius-card);
+  margin-right: -12px;
+}
 #app .home-section .post-card { display: flex; flex-direction: column; padding: 10px; }
 /* On the homepage, the cover runs edge to edge with only its top corners rounded. */
 #app .home-section .post-card.has-thumb { padding: 0; }
-#app .home-section .post-card-thumb { width: 100%; height: auto; flex: none; aspect-ratio: 16 / 9; border-radius: var(--hg-radius-card) var(--hg-radius-card) 0 0; }
+#app .home-section .post-card-thumb { --cover-direction: to bottom; margin: 0 0 -18px; width: 100%; height: auto; flex: none; aspect-ratio: 16 / 9; border-radius: var(--hg-radius-card) var(--hg-radius-card) 0 0; }
 #app .home-section .post-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
 #app .home-section .post-card-body { display: flex; flex-direction: column; flex: 1; justify-content: flex-start; padding: 18px 12px 20px; }
 #app .home-section .post-card-title { margin-top: 0; min-height: 3.6em; line-height: 1.2; text-wrap: pretty; }
@@ -418,6 +423,7 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 @media (min-width: 760px) {
   #app .home-section .post-card.has-thumb:only-child { flex-direction: row; }
   #app .home-section .post-card:only-child .post-card-thumb {
+    --cover-direction: to right; margin: 0 -20px 0 0;
     width: 34%; aspect-ratio: auto; border-radius: var(--hg-radius-card) 0 0 var(--hg-radius-card);
   }
   #app .home-section .post-card:only-child .post-card-body { padding: 24px; }

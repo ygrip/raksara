@@ -4,6 +4,19 @@ export interface SearchDocument {
 	title: string; section: string; slug: string; category?: string; tags?: string; body?: string;
 }
 
+export interface AnswerSource {
+	section: string; slug: string; title: string; text: string; links: string[]; date?: string; category?: string; headings?: string[];
+}
+
+let sources: Promise<AnswerSource[]> | undefined;
+export function loadAnswerSources(): Promise<AnswerSource[]> {
+	sources ??= fetch(metadataUrl('answer-sources.json')).then(response => {
+		if (!response.ok) throw new Error(`Sources unavailable: ${response.status}`);
+		return response.json() as Promise<AnswerSource[]>;
+	}).catch(error => { sources = undefined; throw error; });
+	return sources;
+}
+
 async function readIndex() {
 	const [{ default: MiniSearch }, response] = await Promise.all([
 		import('minisearch'),

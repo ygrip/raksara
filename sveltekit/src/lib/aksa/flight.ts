@@ -78,24 +78,25 @@ export function jump(owl: HTMLElement, from: Point, to: Point) {
 	return owl.animate(frames, { duration: 560 + Math.min(270, distance * 0.85) });
 }
 
-export function glide(owl: HTMLElement, from: Point, to: Point, loop: boolean) {
+export function glide(owl: HTMLElement, from: DOMRect, to: Point, loop: boolean, landingWidth: number) {
 	const area = bounds(owl);
 	const inset = (area.right - area.left) * (0.12 + Math.random() * 0.22);
 	let across = area.left + inset;
 	if (from.x < (area.left + area.right) / 2) across = area.right - inset;
-	const lift = innerHeight * (0.18 + Math.random() * 0.26);
-	let rise = Math.min(from.y, to.y) - lift;
-	if (loop && from.y < innerHeight * 0.44) rise = from.y + lift;
-	rise = Math.max(90, Math.min(area.bottom - 24, rise));
-	const swoop = (Math.random() - 0.5) * 150;
-	const bankAngle = 8 + Math.random() * 12;
-	const dx = to.x - from.x;
+	let startFoot = from.width * 0.79;
+	if (owl.matches('.perched,.grounded')) startFoot = from.height;
+	const start = { x: from.left + from.width / 2, y: from.top + startFoot };
+	const end = { x: to.x + landingWidth / 2, y: to.y + landingWidth * 0.79 };
+	const dx = end.x - start.x;
 	// Only circle back when the destination is on the takeoff side.
 	const circle = loop && Math.abs(dx) < (area.right - area.left) * 0.25;
-	// Wings open in the rig. Vary apparent distance independently of the
-	// bank, returning to true size at each end so the feet meet the perch.
-	const approachFirst = Math.random() < 0.5;
-	const depth = 0.35 + Math.random() * 0.14;
+	const distance = Math.hypot(dx, end.y - start.y);
+	const lift = Math.min(innerHeight * 0.32, distance * 0.25 + 20);
+	let rise = Math.min(from.y, to.y) - lift;
+	if (circle) rise = Math.max(90, area.bottom * 0.35);
+	const bankAngle = Math.min(14, distance / 28);
+	let pathLength = 0;
+	let previous = start;
 	const frames = [];
 	const top = Math.min(68, from.y, to.y);
 	const bottom = Math.max(area.bottom, from.y, to.y);
@@ -104,25 +105,28 @@ export function glide(owl: HTMLElement, from: Point, to: Point, loop: boolean) {
 	for (let i = 0; i <= 60; i++) {
 		const t = i / 60;
 		const arc = Math.sin(Math.PI * t);
-		let x = from.x + (to.x - from.x) * t;
-		let y = from.y + (to.y - from.y) * t;
-		if (circle) x += (across - x) * arc;
-		y += (rise - y) * arc + Math.sin(t * Math.PI * 2) * arc * swoop;
+		let x = start.x + (end.x - start.x) * t;
+		let y = start.y + (end.y - start.y) * t;
+		if (circle) x += (across + landingWidth / 2 - x) * arc;
+		y += (rise + landingWidth * 0.79 - y) * arc;
 		const bank = Math.sign(dx) * Math.sin(2 * Math.PI * t) * bankAngle;
-		let distance = Math.sin(2 * Math.PI * t);
-		if (!approachFirst) distance *= -1;
-		const scale = 1 + arc * (0.34 + depth * distance);
-		frames.push({ transform: `translate3d(${x - to.x}px,${Math.max(top, Math.min(bottom, y)) - to.y}px,0) rotate(${bank}deg) scale(${scale})` });
+		// A normal hop stays on the page plane. Only a loop recedes, once.
+		let depth = 0;
+		if (circle) depth = arc * 0.18;
+		const scale = ((from.width / landingWidth) * (1 - t) + t) / (1 + depth);
+		const clampedY = Math.max(top + landingWidth * 0.79, Math.min(bottom + landingWidth * 0.79, y));
+		pathLength += Math.hypot(x - previous.x, clampedY - previous.y);
+		previous = { x, y: clampedY };
+		frames.push({ transform: `translate3d(${x - end.x}px,${clampedY - end.y}px,0) rotate(${bank}deg) scale(${scale})` });
 	}
-	let duration = 1250;
-	if (loop) duration = 2300;
+	const duration = Math.min(2300, 320 + pathLength * 1.05);
 	const motion = owl.animate(frames, { duration, delay: 160, fill: 'backwards', easing: 'cubic-bezier(.37,0,.63,1)' });
 	function heading() {
 		if (!circle) return Math.tanh(dx / 65);
 		// Horizontal tangent of the same arc as the DOM animation. Look
 		// slightly ahead so the head leads the turn at the far side.
 		const t = Math.min(1, (motion.effect?.getComputedTiming().progress ?? 0) + 0.05);
-		const speed = dx * (1 - Math.sin(Math.PI * t)) + (across - from.x - dx * t) * Math.PI * Math.cos(Math.PI * t);
+		const speed = dx * (1 - Math.sin(Math.PI * t)) + (across + landingWidth / 2 - start.x - dx * t) * Math.PI * Math.cos(Math.PI * t);
 		return Math.tanh(speed / 140);
 	}
 	return { motion, heading };

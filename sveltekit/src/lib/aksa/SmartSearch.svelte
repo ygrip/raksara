@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { semantic, startSemantic, removeSemantic, restoreSemantic } from './semantic.svelte';
+	import { semantic, removeSemantic } from './semantic.svelte';
+	import { chooseLevel, localAnswers, removeAnswers, restoreLevel } from './capability.svelte';
 	let { owl, position, hidden, onStatusChange }: {
 		owl: HTMLButtonElement; position?: { x: number; y: number }; hidden: boolean;
 		onStatusChange?: (active: boolean) => void;
@@ -9,7 +10,8 @@
 	let badge = $state<HTMLButtonElement>();
 	let opened = $state(false);
 
-	onMount(() => { void restoreSemantic(); });
+	let initialized = $state(false);
+	onMount(() => { void restoreLevel().then(() => { initialized = true; }); });
 	$effect(() => { onStatusChange?.(semantic.loading || Boolean(semantic.notice)); });
 
 	export function show() {
@@ -21,7 +23,7 @@
 		panel.close();
 	}
 	function enable() {
-		startSemantic();
+		chooseLevel('search');
 		close();
 	}
 	$effect(() => {
@@ -68,27 +70,47 @@
 			<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
 		</button>
 	</div>
-	{#if semantic.loading}
-		<p>I’m preparing multilingual search on this device.</p>
-		<div class="meter"><span>{semantic.status}</span><strong>≈ {semantic.progress}%</strong></div>
-		<progress aria-label="Search setup" value={semantic.progress} max="100"></progress>
-		<p>Keep this tab open. You can check progress above Aksa.</p>
+	<p>Choose one level. Questions stay on this device. Switching keeps saved models. Downloads come from Hugging Face.</p>
+	{#if semantic.loading || localAnswers.loading}
+		{#if localAnswers.loading}
+			<p>Preparing Qwen3 · {localAnswers.progress}%</p>
+			<progress aria-label="Answer setup" value={localAnswers.progress} max="100"></progress>
+			<button class="remove" onclick={removeAnswers}>Cancel and delete</button>
+		{:else}
+			<div class="meter"><span>{semantic.status}</span><strong>≈ {semantic.progress}%</strong></div>
+			<progress aria-label="Search setup" value={semantic.progress} max="100"></progress>
+			<button class="remove" onclick={removeSemantic}>Cancel and delete</button>
+		{/if}
+		<p>Keep this tab open. Reopen Smarter search to check progress.</p>
 		<button class="primary" onclick={close}>Continue in background</button>
-	{:else if semantic.installed}
-		<p>MiniLM is saved on this device. Switching off keeps the model for later.</p>
 	{:else}
-		<p>Find related ideas across languages, even when the words don’t match.</p>
-		<div class="details">
-			<strong>About 163 MB on first use</strong>
-			<p>MiniLM downloads from Hugging Face and the runtime from this site. Searches stay on your device.</p>
-			<p>Keep this tab open. Tap the bar above Aksa to check progress or cancel.</p>
-		</div>
-		<button class="primary" disabled={semantic.removing} onclick={enable}>Enable smarter search</button>
+		<fieldset disabled={!initialized || semantic.removing || localAnswers.removing}>
+			<legend>Answer capability</legend>
+			<div class="details">
+				<strong>Basic · 0 MB</strong>
+				<p>Keyword search, commands and published excerpts.</p>
+				<button class="primary" aria-pressed={!semantic.enabled && !localAnswers.enabled} onclick={() => chooseLevel('basic')}>Use basic</button>
+			</div>
+			<div class="details">
+				<strong>Related search · ~163 MB</strong>
+				<p>MiniLM finds similar passages across languages, even with different wording.</p>
+				<button class="primary" aria-pressed={semantic.enabled} onclick={enable}>
+					{#if semantic.installed}Use saved MiniLM{:else}Enable smarter search · download{/if}
+				</button>
+				{#if semantic.installed || semantic.status}<button class="remove" onclick={removeSemantic}>Delete search model</button>{/if}
+			</div>
+			<div class="details">
+				<strong>Local answers · ~448 MB</strong>
+				<p>Qwen3 0.6B writes answers from retrieved excerpts. No MiniLM required. Slower on phones; check the sources for mistakes.</p>
+				<button class="primary" aria-pressed={localAnswers.enabled} onclick={() => chooseLevel('answers')}>
+					{#if localAnswers.installed}Use saved Qwen3{:else}Download Qwen3 and enable{/if}
+				</button>
+				{#if localAnswers.installed || localAnswers.partial}<button class="remove" onclick={removeAnswers}>Delete answer model</button>{/if}
+			</div>
+		</fieldset>
+		<p>First-use estimates include the shared runtime from this site.</p>
+		<div role="status">{localAnswers.status || semantic.status}</div>
 	{/if}
-	<div role="status">{#if !semantic.loading}{semantic.status}{/if}</div>
-	<button class="remove" disabled={semantic.removing} onclick={() => { void removeSemantic(); }}>
-		{#if semantic.loading}Cancel and delete{:else}Delete search model{/if}
-	</button>
 </dialog>
 {#if !hidden && !opened && (semantic.loading || semantic.notice)}
 	<button class="badge" class:downloading={semantic.loading} bind:this={badge} onclick={show} aria-haspopup="dialog">
@@ -127,7 +149,11 @@
 	h2{font:500 clamp(21px,5vw,26px)/1.2 Georgia,serif;margin:0}
 	p,[role=status]:not(:empty){margin:14px 0}
 	.details{background:color-mix(in oklab,var(--hg-brass) 6%,transparent);border:1px solid var(--hg-rule);border-radius:12px;padding:14px;margin:16px 0;font-size:14px}
-	.details p{margin:7px 0 0}
+	.details p{margin:7px 0 12px}
+	fieldset{border:0;padding:0;margin:0;min-width:0}
+	legend{font-weight:600}
+	.primary[aria-pressed=true]::before{content:'✓ Active · '}
+	.details:has([aria-pressed=true]){border-color:var(--hg-accent-text)}
 	strong{color:var(--hg-accent-text)}
 	button{cursor:pointer;color:inherit;background:none;border:0;min-height:44px;min-width:44px;font:inherit;border-radius:12px}
 	button:focus-visible{outline:2px solid var(--hg-accent-text);outline-offset:2px}

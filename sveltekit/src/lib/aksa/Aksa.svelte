@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { searchHop } from './search-hop';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import type { Destination } from './commands';
@@ -7,8 +7,8 @@
 	import { watchIdle } from './idle';
 	import Stage from './Stage.svelte';
 	import type { createSounds } from './sounds';
-	import { clampPoint, glide, ground, jump, type Point } from './flight';
-	import { findPerch, foot, perchPoint, perchSize, tiltOnLanding, type Perch } from './perches';
+	import { clampPoint, glide, ground, jump, restingWidth, type Point } from './flight';
+	import { findPerch, foot, hidingPoint, perchPoint, perchSize, tiltOnLanding, type Perch } from './perches';
 
 	type ThoughtComponent = typeof import('./Thought.svelte').default;
 	type SmartSearchComponent = typeof import('./SmartSearch.svelte').default;
@@ -54,6 +54,25 @@
 	});
 	let owl = $state<HTMLButtonElement>();
 	let searchSide = $state(1);
+	let searchRim = $state(0);
+	const rimStyle = $derived.by(() => {
+		if (searchRim) return `${searchRim}px`;
+	});
+	$effect(() => {
+		if (!searching) return;
+		const panel = document.querySelector<HTMLElement>('.search-overlay-content');
+		if (!panel) return;
+		// offsetTop excludes the panel's animated entrance transform.
+		const measure = () => { searchRim = panel.offsetTop; };
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(panel);
+		window.addEventListener('resize', measure);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', measure);
+		};
+	});
 	let hop = $state<'arriving' | 'returning' | 'settled'>('settled');
 	let atSearch = false;
 	let quiet = $state(false);
@@ -208,10 +227,23 @@
 			if (Math.random() < 0.5) searchSide = -1;
 			hop = 'arriving';
 		} else hop = 'returning';
-		const { motion, direction } = searchHop(node, entering, untrack(() => searchSide));
-		searchDirection = direction;
-		motion.onfinish = () => { hop = 'settled'; };
-		return () => { motion.onfinish = null; motion.cancel(); };
+		const side = untrack(() => searchSide);
+		let cancelled = false;
+		let motion: Animation | undefined;
+		tick().then(() => {
+			if (cancelled) return;
+			const result = searchHop(node, entering, side, searchRim);
+			motion = result.motion;
+			searchDirection = result.direction;
+			motion.onfinish = () => { hop = 'settled'; };
+		});
+		return () => {
+			cancelled = true;
+			if (motion) {
+				motion.onfinish = null;
+				motion.cancel();
+			}
+		};
 	});
 	$effect(() => {
 		if (blocked || inactive || searching) dismiss();
@@ -323,6 +355,7 @@
 		return () => clearInterval(check);
 	});
 	function stopFlight() {
+		if (beat === 'peek' && target) position = perchPoint(target) ?? position;
 		lift?.cancel();
 		tilt?.cancel();
 		tilt = undefined;
@@ -373,13 +406,28 @@
 				beat = 'peck';
 				settle = setTimeout(sleep, 1850);
 			} else {
-				beat = 'peek';
-				peekSide = 1;
-				if (target?.fromRight) peekSide = -1;
-				settle = setTimeout(() => {
+				const hiding = hidingPoint(target, owl);
+				if (!hiding) {
 					beat = 'rest';
 					landing = false;
-				}, 2950);
+					return;
+				}
+				// Tuck behind the top edge before switching to a side. Move back
+				// only once the side animation has withdrawn behind the card.
+				const tuck = [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }];
+				animation = owl.animate(tuck, { duration: 240, easing: 'ease-in' });
+				animation.onfinish = () => {
+					animation = undefined;
+					position = hiding.point;
+					peekSide = hiding.side;
+					beat = 'peek';
+					settle = setTimeout(() => {
+						beat = 'rest';
+						landing = false;
+						follow();
+						owl?.animate(tuck, { duration: 240, direction: 'reverse', easing: 'ease-in' });
+					}, 2900);
+				};
 			}
 		}, 620);
 	}
@@ -443,18 +491,20 @@
 		}
 		takeOff(owl, from, destination, loop);
 	}
-	function takeOff(button: HTMLElement, from: Point, destination: Point, loop: boolean) {
+	function takeOff(button: HTMLElement, from: DOMRect, destination: Point, loop: boolean) {
 		glance = 0;
 		flying = true;
 		sounds?.play('flight');
-		const path = glide(button, from, destination, loop);
+		let landingWidth = restingWidth();
+		if (target) landingWidth = perchSize;
+		const path = glide(button, from, destination, loop, landingWidth);
 		flightHeading = path.heading;
 		animation = path.motion;
 		animation.onfinish = land;
 	}
 	function follow() {
 		followFrame = 0;
-		if (!target || positioning || drag || blocked || inactive || browsing || lift || animation) return;
+		if (!target || positioning || drag || blocked || inactive || browsing || lift || animation || beat === 'peek') return;
 		if (tilt?.playState === 'running' && target.node.isConnected) return;
 		const point = perchPoint(target);
 		if (!point || (target.kind !== 'heading' && target.node.matches(':focus-within'))) {
@@ -468,7 +518,7 @@
 	}
 	function reposition() {
 		clearTimeout(scrollTimer);
-		if (lift) stopFlight();
+		if (lift || beat === 'peek') stopFlight();
 		if (target && !followFrame) followFrame = requestAnimationFrame(follow);
 		scrollTimer = setTimeout(() => {
 			if (!positioning && !flying && !target && !asking && !inactive) travel(false, undefined, scrollY > 80);
@@ -537,10 +587,10 @@
 	reposition();
 }} />
 {#if mounted}
-	<button bind:this={owl} class="aksa-launch" data-perch={target?.kind} data-form={pose.form} data-mood={pose.mood} class:searching class:returning={hop === 'returning'} style:--search-side={searchSide} class:bookmark={form === 'Bookmark'} class:blocked class:flying class:perched={!!target && !searching} class:grounded={!target && !positioning && !searching && form === 'Full'} class:sleeping={beat === 'sleep'} class:peeking={beat === 'peek'} style:--side={peekSide} style:--foot={`${foot}px`} style:--perch-size={`${perchSize}px`} tabindex={tabIndex} aria-hidden={blocked || inactive || searching}
+	<button bind:this={owl} class="aksa-launch" data-perch={target?.kind} data-form={pose.form} data-mood={pose.mood} class:searching class:returning={hop === 'returning'} style:--search-side={searchSide} style:--rim={rimStyle} class:bookmark={form === 'Bookmark'} class:blocked class:flying class:perched={!!target && !searching} class:grounded={!target && !positioning && !searching && form === 'Full'} class:sleeping={beat === 'sleep'} class:peeking={beat === 'peek'} class:peek-right={peekSide === 1} style:--side={peekSide} style:--foot={`${foot}px`} style:--perch-size={`${perchSize}px`} tabindex={tabIndex} aria-hidden={blocked || inactive || searching}
 		aria-label="Ask Aksa" aria-expanded={asking} title="Ask Aksa · drag or use arrow keys to move"
 		style:left={position && `${position.x}px`} style:top={position && `${position.y}px`}
-		onpointerenter={(event) => { loadThought(); react(event); }} onfocus={loadThought} onpointerdown={start} onpointermove={move} onlostpointercapture={() => { drag = undefined; settlePosition(); }}
+		onpointerenter={(event) => { loadThought(); react(event); }} onfocus={() => { loadThought(); if (beat === 'peek') stopFlight(); }} onpointerdown={start} onpointermove={move} onlostpointercapture={() => { drag = undefined; settlePosition(); }}
 		onkeydown={key} onclick={event => { if (!moved || event.detail === 0) ask(); }}>
 		<svg class="portrait" class:revealed={ready} class:morph={reveal} aria-hidden="true" viewBox="0 0 64 64">
 			<defs><linearGradient id="aksa-plume" x2=".3" y2="1"><stop stop-color="white"/><stop offset=".32" stop-color="var(--accent)"/><stop offset="1" stop-color="#102339"/></linearGradient></defs>
@@ -590,7 +640,8 @@
 		.invitation:is(:hover,:focus-visible){animation:none}
 		@keyframes invite {0%,6%,100%{opacity:0}12%,92%{opacity:1}}
 	}
-	.aksa-launch.flying { pointer-events:none; }
+	.aksa-launch.flying { pointer-events:none; transform-origin:50% 79%; }
+	.aksa-launch.flying:is(.perched,.grounded) {transform-origin:50% 100%}
 	.aksa-launch:focus-visible { outline:3px solid var(--accent-hover); outline-offset:2px; }
 	.actor {position:absolute;inset:0;pointer-events:none;transform-origin:50% 79%}
 	.perched {width:var(--perch-size);height:var(--foot);border-radius:14px}
@@ -602,14 +653,14 @@
 	.grounded.returning {transform-origin:50% 100%}
 	.hop {animation:hop 560ms ease-out}
 	.peck {animation:peck 760ms ease-in-out}
-	/* Clip only the owl at the card's top edge, not the card or its focus ring. */
-	.peeking {overflow:clip;border-radius:0;filter:none}
-	.peeking .actor {animation:peek 2900ms cubic-bezier(.32,0,.2,1)}
+	/* The clip keeps the card and its controls above the hidden half interactive. */
+	.peeking {border-radius:0;filter:none;clip-path:inset(0 35% 0 0)}
+	.peeking.peek-right {clip-path:inset(0 0 0 35%)}
+	.peeking .actor {animation:peek 2900ms cubic-bezier(.32,0,.2,1) both}
 	@keyframes peek {
-		0%,100% {transform:none}
-		20%,35% {transform:translateY(98%)}
-		53%,74% {transform:translate(calc(10px * var(--side)),43%) rotate(calc(12deg * var(--side)))}
-		88% {transform:translateY(-7%)}
+		0%,100% {transform:translateX(calc(-70% * var(--side)))}
+		25%,70% {transform:translateX(calc(18% * var(--side))) rotate(calc(10deg * var(--side)))}
+		85% {transform:translateX(calc(-10% * var(--side)))}
 	}
 	.crack {position:absolute;top:calc(100% - 9px);left:5px;width:56px;pointer-events:none;stroke:#fff4d3;filter:drop-shadow(0 1px 1px #361e0b)}
 	.fracture,.fissure {stroke-dasharray:1;animation:fracture 1400ms 395ms both}
@@ -644,9 +695,9 @@
 		opacity:1;pointer-events:none;z-index:10000;transform-origin:50% 79%;
 	}
 	.aksa-launch.searching:not(.blocked) {
-		--size:min(104px,12vh);
+		--size:min(104px,var(--rim,12vh));
 		left:calc(50% + var(--search-side) * min(24vw,165px) - var(--size) / 2)!important;
-		top:calc(12vh - var(--size) * .79)!important;
+		top:calc(var(--rim,12vh) - var(--size) * .79)!important;
 		width:var(--size);
 	}
 	.perched.returning{transform-origin:50% 100%}
