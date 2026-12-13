@@ -881,8 +881,8 @@ body { background: var(--bg-base); font-family: var(--font-sans); font-feature-s
 #app .profile-hero::before, #app .profile-hero::after { animation: none; }
 
 /* Embedded quotations override ordinary article blockquotes. */
-#app .article-body .thought-bubble { position: relative; isolation: isolate; max-width: min(100%, 680px); margin: 28px auto; padding: 32px 34px 24px; border: 1px solid var(--hg-line); border-radius: var(--hg-radius-card); background: radial-gradient(120% 80% at 0 0, var(--hg-tint), transparent 60%), var(--raksara-glass-strong); box-shadow: var(--card-shadow); }
-#app .thought-bubble::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--accent); opacity: .45; border-radius: inherit; mask: var(--hg-tr) right top / 56px 56px no-repeat, var(--hg-bl) left bottom / 56px 56px no-repeat; }
+#app .article-body .thought-bubble { position: relative; isolation: isolate; max-width: min(100%, 680px); margin: 28px auto; padding: 32px 34px 24px; border: 1px solid var(--hg-rule); border-radius: var(--hg-radius-card); background: radial-gradient(120% 80% at 0 0, var(--hg-tint), transparent 60%), var(--raksara-glass-strong); box-shadow: var(--card-shadow); }
+#app .thought-bubble::before { display: none; }
 #app .thought-bubble-quote { position: static; display: block; height: 28px; font: 64px/.9 var(--hg-display); color: var(--hg-accent-text); background: none; -webkit-text-fill-color: currentColor; opacity: .9; }
 #app .thought-bubble-body { font: italic 500 clamp(21px, 2vw, 25px)/1.55 var(--hg-display); color: var(--text-primary); }
 #app .thought-bubble-body p { font: inherit; }
@@ -1338,6 +1338,45 @@ body:not(.reading-mode) #app .article-body::after {
   box-shadow: var(--hg-glass-shadow);
 }
 #app .content-footer-links a:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+
+#app .back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--hg-rule);
+  background: var(--hg-gloss), var(--hg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim);
+  font-size: 13.5px; font-weight: 600;
+  transition: border-color .2s ease, background .2s ease, color .2s ease, transform .2s var(--hg-ease);
+}
+#app .back-link:hover,
+#app .back-link:focus-visible {
+  border-color: var(--hg-accent-text);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  color: var(--hg-accent-text);
+  box-shadow: var(--hg-glass-shadow);
+}
+#app .back-link:focus-visible { outline: 2px solid var(--hg-accent-text); outline-offset: 2px; }
+
+#app .pagination a {
+  border: 1px solid var(--hg-rule);
+  background: var(--hg-gloss), var(--hg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--hg-gloss-rim);
+}
+#app .pagination a:hover,
+#app .pagination a:focus-visible {
+  border-color: var(--hg-accent-text);
+  background: var(--hg-gloss), var(--hg-glass-fill);
+  color: var(--hg-accent-text);
+  box-shadow: var(--hg-glass-shadow);
+}
+#app .pagination a.active {
+  border-color: var(--hg-glass-edge);
+  background: var(--hg-btn);
+  color: var(--hg-btn-ink);
+  box-shadow: var(--hg-glass-shadow);
+}
 
 
 @media (prefers-reduced-transparency: reduce) {
