@@ -19,6 +19,9 @@ export function withContext(query: string, previous?: Evidence) {
 	if (/^(what about |how about |and |lalu )?(its |the )?(repository|repo|github|links?|source code|tautan)\??$/i.test(query)) {
 		return `${first.title} ${query.replace(/^(what about |how about |and |lalu )?(its |the )?/i, '')}`;
 	}
+	if (previous?.citations.length === 1 && /\b(it|its|this project|that project|proyek ini)\b/i.test(query) && !/^(open|go|show|buka)\b/i.test(query)) {
+		return query.replace(/\b(it|its|this project|that project|proyek ini)\b/i, first.title);
+	}
 	if (first.href === '/profile/') return query.replace(/\b(he|his|dia)\b/i, first.title);
 	return query;
 }

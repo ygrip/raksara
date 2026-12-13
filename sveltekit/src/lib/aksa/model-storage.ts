@@ -6,6 +6,8 @@ const marker = '/.aksa/model-ready';
 const runtime = 'raksara-aksa-runtime-v1';
 export const searchRevision = '2c4055b12046f11709e9df2c122e59ffbdc2f900';
 export const searchCache = 'raksara-aksa-meaning-v1';
+export const answerCache = 'raksara-aksa-answers-v1';
+export const answerRevision = '4799e655597b49210adb5c1ebe5b9d3bd04005a0';
 export const summaryCache = 'raksara-aksa-summary-v1';
 
 export class ModelStorageError extends Error {}
@@ -18,7 +20,7 @@ export async function withStorageLock<T>(task: () => Promise<T>): Promise<T> {
 export function deleteModel(name: string) {
 	return withStorageLock(async () => {
 		await caches.delete(name);
-		if (!await caches.has(searchCache) && !await caches.has(summaryCache)) await caches.delete(runtime);
+		if (!await caches.has(searchCache) && !await caches.has(summaryCache) && !await caches.has(answerCache)) await caches.delete(runtime);
 	});
 }
 
@@ -52,15 +54,23 @@ function size(response?: Response) {
 	return 0;
 }
 
-export async function searchInstalled() {
-	if (!await caches.has(searchCache)) return false;
-	const cache = await caches.open(searchCache);
+export function searchInstalled() {
+	return installed(searchCache, searchRevision, ['/model_quantized.onnx']);
+}
+
+export function answerInstalled() {
+	return installed(answerCache, answerRevision, ['/model_q4.onnx', '/model_q4.onnx_data', '/tokenizer.json']);
+}
+
+async function installed(name: string, revision: string, required: string[]) {
+	if (!await caches.has(name)) return false;
+	const cache = await caches.open(name);
 	const markerFile = await cache.match(marker);
 	if (!markerFile) return false;
 	const expected: [string, number][] = await markerFile.json();
-	if (!expected.some(([url]) => url.endsWith('/model_quantized.onnx'))) return false;
+	if (!required.every(file => expected.some(([url]) => url.endsWith(file)))) return false;
 	for (const [url, bytes] of expected) {
-		if (!url.includes(`/resolve/${searchRevision}/`) || size(await cache.match(url)) !== bytes) return false;
+		if (!url.includes(`/resolve/${revision}/`) || size(await cache.match(url)) !== bytes) return false;
 	}
 	return true;
 }

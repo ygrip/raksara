@@ -8,22 +8,22 @@
 </script>
 <div class="answer-sheet" class:guide={data().layout === 'Guide'}>
 	{#each citations as item, index (item.href)}
-		{#if index === 0 && item.excerpt}
+		{#if index === 0 && item.excerpt && !data().generated}
 			<details open>
 				<summary>{item.title}</summary>
 				<p>{item.excerpt}</p>
 				<a data-result href={item.href}>Read {item.title} →</a>
-				{#if data().layout === 'Guide' && item.headings?.length}
-					<nav aria-label="Guide sections">
-						{#each item.headings as heading}
-							<a href={item.href + '#' + heading.toLowerCase().replace(/\s+/g, '-')}>{heading}</a>
-						{/each}
-					</nav>
-				{/if}
 			</details>
 		{:else}
 			<a data-result href={item.href}>{item.title} →</a>
 			{#if item.excerpt}<details><summary>View passage</summary><p>{item.excerpt}</p></details>{/if}
+		{/if}
+		{#if index === 0 && data().layout === 'Guide' && item.headings?.length}
+			<nav aria-label="Guide sections">
+				{#each item.headings as heading}
+					<a href={item.href + '#' + heading.toLowerCase().replace(/\s+/g, '-')}>{heading}</a>
+				{/each}
+			</nav>
 		{/if}
 	{/each}
 </div>

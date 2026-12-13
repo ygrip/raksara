@@ -9,6 +9,7 @@ export interface Reference { url: string; label: string; kind: string; source: C
 export interface Evidence {
 	layout: 'Sources' | 'ProjectShelf' | 'ComparePair' | 'Timeline' | 'AccountCard' | 'Guide';
 	message: string;
+	generated?: boolean;
 	citations: Citation[];
 	links: Reference[];
 }
