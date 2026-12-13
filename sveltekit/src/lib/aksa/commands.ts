@@ -108,8 +108,9 @@ export function command(input: string, destinations: Destination[], headings: Se
 	const section = headings.find(item => item.label.toLowerCase() === name);
 	if (section) return { type: 'heading', node: section.node } as const;
 	if (name.length >= 2 && name !== text) {
-		const match = headings.find(item => item.label.toLowerCase().includes(name));
-		if (match) return { type: 'heading', node: match.node } as const;
+		const matches = headings.filter(item => item.label.toLowerCase().includes(name));
+		if (matches.length === 1) return { type: 'heading', node: matches[0].node } as const;
+		if (matches.length > 1) return { type: 'ambiguous', labels: matches.map(item => item.label) } as const;
 	}
 	if (opening) return { type: 'open', query: name } as const;
 	if (/^(jump to|scroll to|gulir ke)\s+/.test(text)) return { type: 'highlight', query: name } as const;

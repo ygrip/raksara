@@ -8,7 +8,7 @@ function destination(doc: SearchDocument): Candidate {
 }
 
 // Weighted reciprocal rank fusion: BM25, fuzzy scores and cosine similarity
-// have incompatible scales. Count each destination once per list. The displayed
+// have incompatible scales. Count each destination once per list. The internal
 // score is relative relevance, not a probability or a percentage of words matched.
 export function fuse(query: string, fuzzy: Candidate[], exact: Candidate[], meaning: Match[]) {
 	const pool = new Map<string, Match>();
@@ -39,14 +39,14 @@ export function fuse(query: string, fuzzy: Candidate[], exact: Candidate[], mean
 		.map(hit => ({ ...hit, score: Math.round(hit.score) }));
 }
 
-export async function rankedSearch(text: string, preview?: (hits: Match[]) => void) {
+export async function rankedSearch(text: string, preview?: (hits: Match[]) => void, question = text) {
 	const query = text.trim().slice(0, 240);
 	const terms = query.match(/[\p{L}\p{N}]+/gu)?.slice(0, 16) ?? [];
 	if (!terms.length) return [];
 	const { mini, documents } = await loadSearchEngine();
 	const fuzzy = mini.search(query).slice(0, 50).map(hit => destination({ title: hit.title, slug: hit.slug, section: hit.section, category: hit.category }));
 	if (fuzzy.length) preview?.(fuse(query, fuzzy, [], []));
-	const meaning = related(query);
+	const meaning = related(question.trim().slice(0, 240));
 	const rows = await fullText(documents, terms);
 	const exact = rows.map(index => destination(documents[index]));
 	if (semantic.ready && exact.length) preview?.(fuse(query, fuzzy, exact, []));

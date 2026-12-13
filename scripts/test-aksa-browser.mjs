@@ -13,7 +13,7 @@ try {
 		page.on('pageerror', error => errors.push(error.message));
 		await page.route('**/*', route => {
 			const url = new URL(route.request().url());
-			const localSQLite = url.origin === new URL(base).origin && /\/sqlite3-[\w-]+\.wasm$/.test(url.pathname);
+			const localSQLite = url.origin === new URL(base).origin && /\/sqlite3(?:-[\w-]+)?\.wasm$/.test(url.pathname);
 			if (!localSQLite && /huggingface|\.onnx|\.wasm|(?:summary|semantic)\.worker/.test(url.href)) {
 				modelRequests.push(url.href);
 				return route.abort();
@@ -51,7 +51,7 @@ try {
 		await ask('Where can I find posts about Atlas?');
 		await bubble.getByRole('link', { name: /atlas/i }).first().waitFor();
 		await page.locator('[data-mood="Reading"]').waitFor();
-		await page.locator('[data-mood="Playful"]').waitFor();
+		await page.waitForFunction(() => document.querySelector('.aksa-launch')?.dataset.mood === 'Playful');
 		await options.click();
 		assert.equal(await bubble.getByRole('button', { name: /Settings|Fly|Switch side|Hide Aksa|Play with Aksa/ }).count(), 0);
 		await bubble.getByText('Smarter search', { exact: false }).first().click();
@@ -105,7 +105,7 @@ try {
 		await page.locator('.aksa-launch.searching[data-mood="Reading"]').waitFor();
 		assert.equal(await owl.getAttribute('tabindex'), '-1');
 		assert.equal(await page.locator('#search-overlay-input').inputValue(), 'atlas');
-		await page.locator('.search-result-meta').filter({ hasText: '/100 relevance' }).first().waitFor();
+		assert.equal(await page.locator('.search-result-meta').filter({ hasText: '/100 relevance' }).count(), 0);
 		const rim = await page.locator('.search-overlay-content').boundingBox();
 		const reading = await owl.boundingBox();
 		assert(Math.abs(reading.y + reading.width * 0.79 - rim.y) < 2, 'talons rest on the search rim');

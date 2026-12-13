@@ -330,6 +330,8 @@ async function buildMetadata() {
       for (const [url] of prose.matchAll(/https:\/\/[^\s<>"'\x60)\]]+/g)) links.add(url.replace(/[.,;:!?]+$/, ""));
       answerSources.push({
         section, slug: entry.slug, title: entry.title, links: [...links],
+        date: entry.date || "", category: data.category || "",
+        headings: [...prose.matchAll(/^##[ \t]+([\w][\w -]*)$/gm)].slice(0, 5).map(match => match[1].trim()),
         text: [data.summary, data.caption, text].filter(Boolean).join("\n")
       });
       if (shouldIncludeInSearch(section)) {

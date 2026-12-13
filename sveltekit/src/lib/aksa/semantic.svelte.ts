@@ -2,8 +2,9 @@ export interface Match { title: string; section: string; category?: string; href
 import { deleteModel, searchInstalled, searchCache as cache } from './model-storage';
 let worker: Worker | undefined;
 let serial = 0;
-const waiting = new Map<number, string>();
+const waiting = new Map<number, { id: number; query: string; passages?: string[] }>();
 const pending = new Map<number, (matches: Match[]) => void>();
+const pendingPassages = new Map<number, (scores: number[]) => void>();
 export const semantic = $state({ installed: false, enabled: false, ready: false, loading: false, removing: false, progress: 0, notice: '', status: '' });
 
 function stop() {
@@ -12,7 +13,9 @@ function stop() {
 	semantic.ready = false;
 	semantic.loading = false;
 	for (const resolve of pending.values()) resolve([]);
+	for (const resolve of pendingPassages.values()) resolve([]);
 	pending.clear();
+	pendingPassages.clear();
 	waiting.clear();
 }
 function failed(error: unknown) {
@@ -85,8 +88,11 @@ export function startSemantic() {
 				semantic.progress = 100;
 				if (!cachedOnly) semantic.notice = 'All done! Smarter search is on.';
 				semantic.status = 'Ready · multilingual search is on.';
-				for (const [id, query] of waiting) next.postMessage({ id, query });
+				for (const request of waiting.values()) next.postMessage(request);
 				waiting.clear();
+			} else if (data.scores) {
+				pendingPassages.get(data.id)?.(data.scores);
+				pendingPassages.delete(data.id);
 			} else if (data.results) {
 				pending.get(data.id)?.(data.results);
 				pending.delete(data.id);
@@ -106,6 +112,7 @@ export async function removeSemantic() {
 	semantic.removing = true;
 	try {
 		await deleteModel(cache);
+		await caches.delete('raksara-aksa-search-index-v1');
 		semantic.installed = false;
 		semantic.status = 'Model removed. Keyword search is on.';
 	} catch (error) {
@@ -122,12 +129,32 @@ export async function related(query: string): Promise<Match[]> {
 	const { promise, resolve } = Promise.withResolvers<Match[]>();
 	pending.set(id, resolve);
 	if (semantic.ready) worker.postMessage({ id, query });
-	else waiting.set(id, query);
+	else waiting.set(id, { id, query });
 	const timeout = setTimeout(() => resolve([]), 10000);
 	try { return await promise; }
 	finally {
 		clearTimeout(timeout);
 		waiting.delete(id);
 		pending.delete(id);
+	}
+}
+
+// The caller shortlists passages lexically; at most eight are embedded per query.
+export async function semanticPassages(query: string, passages: string[]): Promise<number[]> {
+	if (!query.trim() || !passages.length || !semantic.enabled || !semantic.installed) return [];
+	if (!worker) startSemantic();
+	if (!worker) return [];
+	const id = ++serial;
+	const request = { id, query, passages: passages.slice(0, 8) };
+	const { promise, resolve } = Promise.withResolvers<number[]>();
+	pendingPassages.set(id, resolve);
+	if (semantic.ready) worker.postMessage(request);
+	else waiting.set(id, request);
+	const timeout = setTimeout(() => resolve([]), 10000);
+	try { return await promise; }
+	finally {
+		clearTimeout(timeout);
+		waiting.delete(id);
+		pendingPassages.delete(id);
 	}
 }

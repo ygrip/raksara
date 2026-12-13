@@ -54,6 +54,31 @@ export function perchPoint(target: Perch): Point | undefined {
 	return { x, y };
 }
 
+export function hidingPoint(target: Perch, owl: HTMLElement): { point: Point; side: number } | undefined {
+	if (target.kind !== 'card' || !target.node.isConnected) return;
+	const rect = target.node.getBoundingClientRect();
+	const sides = [-1, 1];
+	if (Math.random() < 0.5) sides.reverse();
+	for (const side of sides) {
+		let x = rect.left - perchSize * 0.65;
+		if (side === 1) x = rect.right - perchSize * 0.35;
+		const minY = Math.max(80, rect.top + 8);
+		const maxY = Math.min(innerHeight - foot - 8, rect.bottom - foot - 8);
+		if (x < 4 || x + perchSize > innerWidth - 4 || maxY < minY) continue;
+		const y = minY + Math.random() * (maxY - minY);
+		let clear = true;
+		for (const fraction of [0.15, 0.4, 0.6]) {
+			let visibleX = x + perchSize * fraction;
+			if (side === 1) visibleX = x + perchSize * (1 - fraction);
+			for (const height of [0.2, 0.5, 0.8]) {
+				const hits = document.elementsFromPoint(visibleX, y + foot * height);
+				if (hits.some(node => !owl.contains(node) && node.closest('a,button,input,textarea,select,summary,[role=button],h1,h2,h3,p'))) clear = false;
+			}
+		}
+		if (clear) return { point: { x, y }, side };
+	}
+}
+
 function clearAbove(point: Point, owl: HTMLElement, target: Perch) {
 	for (const dx of [9, perchSize / 2, perchSize - 9]) {
 		for (const dy of [10, foot / 2, foot - 8]) {

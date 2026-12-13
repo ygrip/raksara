@@ -1,0 +1,74 @@
+import type { Citation, Evidence } from './evidence';
+import type { AnswerSource } from './search';
+
+export interface RecordPage { doc: AnswerSource; citation: Citation }
+
+const projects = /\b(projects?|portfolio|portofolio|proyek|karya)\b/i;
+const compare = /\b(compare|comparison|versus|vs|difference|bandingkan|beda|perbedaan)\b/i;
+const birth = /\b(born|birthday|birth|lahir|kelahiran|ulang tahun)\b/i;
+
+function normalize(value: string) {
+	return value.toLowerCase().replace(/['’]s\b/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function withContext(query: string, previous?: Evidence) {
+	const first = previous?.citations[0];
+	if (!first || previous?.layout === 'ComparePair') return query;
+	if (previous?.layout === 'ProjectShelf' && /\b(he|his|dia)\b/i.test(query)) return query.replace(/\b(he|his|dia)\b/i, 'the author');
+	if (previous?.layout === 'ProjectShelf') return query;
+	if (/^(what about |how about |and |lalu )?(its |the )?(repository|repo|github|links?|source code|tautan)\??$/i.test(query)) {
+		return `${first.title} ${query.replace(/^(what about |how about |and |lalu )?(its |the )?/i, '')}`;
+	}
+	if (first.href === '/profile/') return query.replace(/\b(he|his|dia)\b/i, first.title);
+	return query;
+}
+
+function profileBirth(profile: RecordPage): Evidence {
+	// Never infer personal facts from a publication date, age or other people's posts.
+	const fact = profile.doc.text.split(/\n+|(?<=[.!?])\s+/).find(sentence =>
+		birth.test(sentence) && /\d/.test(sentence) && /\b(i was born|my (birthday|date of birth)|saya lahir|tanggal lahir|date of birth|born:|birthday:)\s*/i.test(sentence)
+	);
+	let message = 'I checked the published profile, but I couldn’t verify a birth date.';
+	if (fact && fact.length < 300) message = fact;
+	return { layout: 'Sources', message, citations: [profile.citation], links: [] };
+}
+
+function overview(page: RecordPage) {
+	return { ...page.citation, excerpt: page.doc.text.split('\n')[0].slice(0, 320) };
+}
+
+export function contextualAnswer(query: string, pages: RecordPage[]): Evidence | undefined {
+	const phrase = ` ${normalize(query)} `;
+	const profile = pages.find(page => page.citation.href === '/profile/');
+	const owner = profile && normalize(profile.doc.title).split(' ').some(word => word.length > 2 && phrase.includes(` ${word} `));
+	if (profile && (owner || /\b(profile|profil|author|penulis)\b/i.test(query))) {
+		if (birth.test(query)) return profileBirth(profile);
+		if (/\b(who|siapa|about|tentang)\b/i.test(query) && !projects.test(query) && !/\b(github|links?|linkedin)\b/i.test(query)) {
+			return { layout: 'Sources', message: 'From the profile', citations: [overview(profile)], links: [] };
+		}
+	}
+	const portfolio = pages.filter(page => page.doc.section === 'portfolio');
+	const named = portfolio.filter(page => phrase.includes(` ${normalize(page.doc.title)} `));
+	named.sort((a, b) => phrase.indexOf(normalize(a.doc.title)) - phrase.indexOf(normalize(b.doc.title)));
+	if (compare.test(query)) {
+		if (!named.length) return;
+		let message = 'I could only verify one of those projects in the portfolio.';
+		if (named.length > 1) message = 'Here’s how the projects differ, from their published descriptions.';
+		return { layout: 'ComparePair', message, citations: named.map(overview), links: [] };
+	}
+	if (/\b(github|links?|repos?|repository|repositories|tautan|urls?)\b/i.test(query)) return;
+	if (!named.length && projects.test(query) && (owner || /\b(list|show|all|portfolio|portofolio|daftar|semua|his|your)\b/i.test(query))) {
+		return { layout: 'ProjectShelf', message: `I found ${portfolio.length} published projects.`, citations: portfolio.map(overview), links: [] };
+	}
+	if (named.length === 1 && /^(what (is|are)|apa itu|tell me about|explain|jelaskan) /i.test(query)) {
+		const page = named[0];
+		if (normalize(query).endsWith(normalize(page.doc.title))) {
+			return { layout: 'Sources', message: 'From the portfolio', citations: [overview(page)], links: [] };
+		}
+	}
+	if (/\b(latest|recent|newest|terbaru)\b/i.test(query) && /\b(posts?|articles?|blog|artikel|tulisan)\b/i.test(query)) {
+		const dated = pages.filter(page => page.doc.section === 'blog' && page.doc.date && Number.isFinite(Date.parse(page.doc.date)));
+		dated.sort((a, b) => Date.parse(b.doc.date!) - Date.parse(a.doc.date!));
+		if (dated.length) return { layout: 'Timeline', message: 'Recently published articles', citations: dated.slice(0, 5).map(overview), links: [] };
+	}
+}

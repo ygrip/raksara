@@ -4,6 +4,7 @@
 	import { command, localDestinations, reveal, sections, type Destination } from './commands';
 	import { type Match, restoreSemantic, semantic, toggleSemantic } from './semantic.svelte';
 	import { contentLinks, highlightText, publicPath, scrollPage } from './page-actions';
+	import { withContext } from './context';
 	import { evidence, type Evidence } from './evidence';
 	import { rankedSearch } from './rank';
 	import { requestReadingMode } from '$lib/reading-mode';
@@ -257,7 +258,17 @@
 				break;
 			case 'theme': chooseTheme(action.mode); break;
 			case 'page': void navigate(action.href); break;
-			case 'result': void navigate(results[action.index]?.href); break;
+			case 'result': {
+				const links = [...box.querySelectorAll<HTMLAnchorElement>('a[data-result]')].filter(node => node.getClientRects().length);
+				const link = links[action.index];
+				if (!link) respond('Choose one of the visible results.', false);
+				else if (link.target === '_blank') link.click();
+				else void navigate(link.getAttribute('href') ?? undefined);
+				break;
+			}
+			case 'ambiguous':
+				respond('Which section? ' + action.labels.join(' · '));
+				break;
 			case 'element': void navigate(contentLinks()[action.index]?.href); break;
 			case 'heading': jump(action.node); break;
 			case 'highlight':
@@ -280,7 +291,7 @@
 	}
 	async function ask(question: string) {
 		actions = false;
-		const text = question.trim();
+		const text = withContext(question.trim(), sources);
 		if (!text) return;
 		voice.stop();
 		const request = ++sequence;
@@ -311,9 +322,7 @@
 		answer = 'Looking through the site…';
 		onMood('Reading');
 		try {
-			const hits = await rankedSearch(terms, preview => {
-				if (request === sequence) results = preview.slice(0, 3);
-			});
+			const hits = await rankedSearch(terms, undefined, text);
 			if (request !== sequence) return;
 			if (action.type === 'open') {
 				const exact = hits.filter(hit => hit.title.toLowerCase() === terms.toLowerCase());
@@ -324,11 +333,10 @@
 				console.warn('[Aksa] Source details unavailable', error);
 			});
 			if (request !== sequence) return;
-			if (data && (data.citations.length || data.links.length)) sources = data;
-			const best = sources?.links[0];
-			if (best && best.kind === 'Account') respond(`${best.source.title} lists ${best.label}.`);
-			else if (best) respond(`Related links for “${terms}”:`);
-			else if (sources?.citations.length) respond(`Here’s what the site says about “${terms}”.`);
+			if (data && (data.citations.length || data.links.length)) {
+				sources = data;
+				respond(data.message);
+			}
 			else if (results.length) respond(`Here’s what I found for “${terms}”.`);
 			else respond('I couldn’t find that on this site. Try a shorter topic or “open portfolio”.', false);
 		} catch (error) {
@@ -445,18 +453,32 @@
 				<button onclick={() => chooseTheme('dark')}>Dark mode</button>
 			</div>
 		{/if}
+		{#snippet fallback()}
+			{#each results as link, index (link.href)}
+				<a data-result href={link.href}>{index + 1}. {link.title}</a>
+			{:else}
+				{#each sources?.citations ?? [] as item}
+					<a data-result href={item.href}>{item.title}</a>
+				{/each}
+			{/each}
+		{/snippet}
 		{#if sources}
 			{#key sources}
-				{#await import('./Answer.svelte') then module}
-					<module.default data={sources} />
-				{:catch error}
-					<p role="status">Interactive preview unavailable. Open a result below.</p>
-				{/await}
+				<svelte:boundary>
+					{#await import('./Answer.svelte') then module}
+						<module.default data={sources} onFailure={() => {
+							sources = undefined;
+							answer = 'Related pages';
+						}} />
+					{:catch}
+						{@render fallback()}
+					{/await}
+					{#snippet failed()}{@render fallback()}{/snippet}
+				</svelte:boundary>
 			{/key}
+		{:else}
+			{@render fallback()}
 		{/if}
-		{#each results as link, index (link.href)}
-			<a href={link.href}>{index + 1}. {link.title}<small>{link.score}/100 relevance</small></a>
-		{/each}
 		{#if searchTerm}<button class="more" onclick={search}>Open site search →</button>{/if}
 		{#if summary}<LocalSummary {headings} {jump} onMood={value => {
 			if (value === 'Proud') reactToAnswer(true);
@@ -534,10 +556,8 @@
 	.adjust{position:sticky;top:-10px;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--hg-rule);padding-block:6px;margin-bottom:10px}
 	.response:not(:empty){margin:6px 0 10px}
 	.thought.reading-answer a{flex-wrap:wrap;column-gap:8px}
-	.thought.reading-answer small{font-size:.85em}
 	@media(max-height:420px){.adjust{position:static}}
 	.thought a,.thought .heading,.thought .more{display:flex;justify-content:flex-start;text-align:left;width:100%;padding:8px 4px;border-top:1px solid var(--border-color);border-radius:0}
-	a small{margin-left:auto;padding-left:8px;font-size:12px;color:var(--text-secondary)}
 	.thought .more,.thought .back{color:var(--accent-hover)}
 	.thought .back{margin-left:-8px}
 	@media(prefers-reduced-motion:no-preference){
