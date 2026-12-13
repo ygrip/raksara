@@ -2511,7 +2511,8 @@ async function prerender(posts, thoughts, portfolio, gallery, config, imageManif
         const hp = yaml.load(fs.readFileSync(homepageFile, "utf-8"));
         if (Array.isArray(hp?.hero?.images)) {
           for (const img of hp.hero.images) {
-            if (typeof img === "string") neededImages.add(normalizeManifestKey(img));
+            const rawSrc = typeof img === "string" ? img : (img && typeof img === "object" ? (img.src || img.image || img.path) : null);
+            if (typeof rawSrc === "string") neededImages.add(normalizeManifestKey(rawSrc));
           }
         }
       } catch {

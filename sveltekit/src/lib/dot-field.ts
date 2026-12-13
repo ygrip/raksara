@@ -1,15 +1,137 @@
 import { assetUrl } from './utils';
+import type { DotFieldConfig, DotFieldDensity, DotFieldDensityPreset, DotFieldQuality } from './types';
+
+export interface DotFieldEntry {
+  src: string;
+  index: number;
+  density?: DotFieldDensity;
+  quality?: DotFieldQuality;
+}
+
+export interface DotFieldQualityProfile {
+  maxSourceWidth: number;
+  analyseCols: number;
+  blurPasses: number;
+  detailGain: number;
+  edgeWeight: number;
+  toneFloor: number;
+  maxDpr: number;
+}
+
+const DENSITY_SPACING: Record<DotFieldDensityPreset, { desktop: number; mobile: number }> = {
+  low: { desktop: 8.5, mobile: 9.5 },
+  medium: { desktop: 7.5, mobile: 8.5 },
+  high: { desktop: 5.2, mobile: 6.4 },
+  ultra: { desktop: 4.4, mobile: 5.6 },
+};
+
+const QUALITY_PROFILES: Record<DotFieldQuality, DotFieldQualityProfile> = {
+  low: { maxSourceWidth: 320, analyseCols: 48, blurPasses: 3, detailGain: 2.0, edgeWeight: 0.30, toneFloor: 0.32, maxDpr: 1.25 },
+  medium: { maxSourceWidth: 320, analyseCols: 64, blurPasses: 3, detailGain: 2.4, edgeWeight: 0.35, toneFloor: 0.30, maxDpr: 1.5 },
+  high: { maxSourceWidth: 480, analyseCols: 96, blurPasses: 2, detailGain: 3.0, edgeWeight: 0.45, toneFloor: 0.22, maxDpr: 2.0 },
+  ultra: { maxSourceWidth: 640, analyseCols: 128, blurPasses: 2, detailGain: 3.4, edgeWeight: 0.52, toneFloor: 0.18, maxDpr: 2.0 },
+};
+
+function normalizeDensity(value: unknown): DotFieldDensity | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(3.5, Math.min(14, value));
+  }
+  if (typeof value === 'string') {
+    const key = value.trim().toLowerCase();
+    if (key in DENSITY_SPACING) return key as DotFieldDensityPreset;
+    const numeric = Number.parseFloat(key);
+    if (Number.isFinite(numeric)) return Math.max(3.5, Math.min(14, numeric));
+  }
+  return undefined;
+}
+
+function normalizeQuality(value: unknown): DotFieldQuality | undefined {
+  if (typeof value !== 'string') return undefined;
+  const key = value.trim().toLowerCase();
+  if (key in QUALITY_PROFILES) return key as DotFieldQuality;
+  return undefined;
+}
+
+function normalizeImageSource(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const source = value.trim();
+  if (!source || /^(?!https?:)[a-z][a-z\d+.-]*:/i.test(source)) return null;
+  if (!/\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(source)) return null;
+  return assetUrl(source.replace(/^(?:\.\/)+/, ''));
+}
+
+/**
+ * Parse ordered dot-field entries from plain strings or `{ src, index, density, quality }`
+ * objects, sort stably by per-entry `index`, deduplicate by resolved URL, and rotate to
+ * `options.index` when provided.
+ */
+export function dotFieldEntries(value: unknown, options?: DotFieldConfig | null): DotFieldEntry[] {
+  if (!Array.isArray(value)) return [];
+  const defaultDensity = normalizeDensity(options?.density);
+  const defaultQuality = normalizeQuality(options?.quality);
+
+  const parsed: Array<{ entry: DotFieldEntry; order: number }> = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const item = value[i];
+    let src: string | null = null;
+    let index = i;
+    let density = defaultDensity;
+    let quality = defaultQuality;
+
+    if (typeof item === 'string') {
+      src = normalizeImageSource(item);
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      src = normalizeImageSource(rec.src ?? rec.image ?? rec.path);
+      if (typeof rec.index === 'number' && Number.isFinite(rec.index)) {
+        index = rec.index;
+      }
+      density = normalizeDensity(rec.density) ?? defaultDensity;
+      quality = normalizeQuality(rec.quality) ?? defaultQuality;
+    }
+
+    if (!src) continue;
+    parsed.push({ entry: { src, index, density, quality }, order: i });
+  }
+
+  parsed.sort((a, b) => (a.entry.index - b.entry.index) || (a.order - b.order));
+
+  const seen = new Set<string>();
+  const unique: DotFieldEntry[] = [];
+  for (const { entry } of parsed) {
+    if (seen.has(entry.src)) continue;
+    seen.add(entry.src);
+    unique.push(entry);
+  }
+
+  if (unique.length > 1 && typeof options?.index === 'number' && Number.isFinite(options.index)) {
+    const shift = ((Math.trunc(options.index) % unique.length) + unique.length) % unique.length;
+    if (shift > 0) {
+      return [...unique.slice(shift), ...unique.slice(0, shift)];
+    }
+  }
+  return unique;
+}
 
 /** Only browser image formats; reject malformed YAML entries and unsafe schemes. */
-export function dotFieldImages(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return [...new Set(value.flatMap((entry) => {
-    if (typeof entry !== 'string') return [];
-    const source = entry.trim();
-    if (!source || /^(?!https?:)[a-z][a-z\d+.-]*:/i.test(source)) return [];
-    if (!/\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(source)) return [];
-    return [assetUrl(source.replace(/^(?:\.\/)+/, ''))];
-  }))];
+export function dotFieldImages(value: unknown, options?: DotFieldConfig | null): string[] {
+  return dotFieldEntries(value, options).map((entry) => entry.src);
+}
+
+/** Resolve grid cell spacing (px) from density preset or numeric spacing. */
+export function resolveDotFieldSpacing(density: DotFieldDensity | undefined, viewportWidth: number): number {
+  const narrow = viewportWidth < 640;
+  const normalized = normalizeDensity(density) ?? 'medium';
+  if (typeof normalized === 'number') {
+    return narrow ? Math.max(4.5, normalized + 1) : normalized;
+  }
+  const preset = DENSITY_SPACING[normalized];
+  return narrow ? preset.mobile : preset.desktop;
+}
+
+/** Resolve tone-mapping, analysis resolution, and responsive source cap for a quality preset. */
+export function resolveDotFieldQuality(quality: DotFieldQuality | undefined): DotFieldQualityProfile {
+  return QUALITY_PROFILES[normalizeQuality(quality) ?? 'medium'];
 }
 
 /** Map a grid sample using a separate full, in-bounds probe for alpha/background.
