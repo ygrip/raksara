@@ -188,7 +188,7 @@
 >
 	<!-- BL-009 / BL-010: top bar with reading mode + comic mode toggles -->
 	<div class="article-top-bar">
-		<PathBreadcrumb parents={parentCrumbs} title={post?.title ?? ''} />
+		<PathBreadcrumb parents={parentCrumbs} />
 		<div class="article-actions">
 			{#if isComic}
 				<button onclick={toggleComicMode} class="reading-mode-btn comic-mode-btn">
@@ -215,6 +215,12 @@
 	</div>
 
 	<header class="article-header" class:poem-header={isPoem} use:readingFocus>
+		{#if post?.cover}
+			{@const coverLqip = buildLqipStyle(post.cover, imageManifest)}
+			<div class="article-cover is-loading" class:lqip-shown={!!coverLqip} style={coverLqip}>
+				<img {...buildResponsiveAttrs(post.cover, imageManifest, { sizes: articleCoverSizes, eager: true })} alt="" />
+			</div>
+		{/if}
 		{#if post?.category || post?.status}
 			<div class="article-header-context">
 				{#if post?.category}<a href={taxonomyHref('category', post.category, config)} class="post-card-category">{post.category}</a>{/if}
@@ -244,12 +250,6 @@
 		</div>
 	</header>
 
-	{#if post?.cover}
-		{@const coverLqip = buildLqipStyle(post.cover, imageManifest)}
-		<div class="article-cover is-loading" class:lqip-shown={!!coverLqip} style={coverLqip}>
-			<img {...buildResponsiveAttrs(post.cover, imageManifest, { sizes: articleCoverSizes, eager: true })} alt={post.title} />
-		</div>
-	{/if}
 
 	{#if renderedHtml}
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
