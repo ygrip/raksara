@@ -43,17 +43,17 @@ export function buildLaras(scene: T.Scene) {
 	amber.emissive.setHex(0x733100);
 	// Broad studio reflections make the edges read as glass, including on dark accents.
 	const studio = document.createElement('canvas');
-	studio.width = 512;
-	studio.height = 256;
+	studio.width = 256;
+	studio.height = 128;
 	const ctx = studio.getContext('2d')!;
 	ctx.fillStyle = '#11172b';
-	ctx.fillRect(0, 0, 512, 256);
+	ctx.fillRect(0, 0, 256, 128);
 	ctx.fillStyle = '#fff7df';
-	ctx.fillRect(30, 50, 125, 26);
-	ctx.fillRect(307, 44, 46, 71);
+	ctx.fillRect(15, 25, 62, 13);
+	ctx.fillRect(154, 22, 23, 36);
 	ctx.fillStyle = '#bce8ff';
-	ctx.fillRect(420, 90, 8, 93);
-	ctx.fillRect(157, 95, 9, 97);
+	ctx.fillRect(210, 45, 4, 46);
+	ctx.fillRect(78, 48, 5, 48);
 	const reflection = new T.CanvasTexture(studio);
 	reflection.mapping = T.EquirectangularReflectionMapping;
 	reflection.colorSpace = T.SRGBColorSpace;
@@ -61,8 +61,8 @@ export function buildLaras(scene: T.Scene) {
 	enamel.envMapIntensity = 1.48;
 	shadow.envMap = reflection;
 	shadow.envMapIntensity = 0.74;
-	const ball = new T.SphereGeometry(1, 44, 30),
-		small = new T.SphereGeometry(1, 20, 14);
+	const ball = new T.SphereGeometry(1, 24, 16),
+		small = new T.SphereGeometry(1, 12, 8);
 	function mesh(
 		parent: T.Object3D,
 		geometry: T.BufferGeometry,
@@ -94,7 +94,7 @@ export function buildLaras(scene: T.Scene) {
 	}
 	function curve(parent: T.Object3D, mat: T.Material, points: number[][], r = 0.017) {
 		const path = new T.CatmullRomCurve3(points.map((v) => new T.Vector3(...v)));
-		return mesh(parent, new T.TubeGeometry(path, Math.max(12, points.length * 3), r, 6, false), mat, 0, 0, 0);
+		return mesh(parent, new T.TubeGeometry(path, Math.max(8, points.length * 2), r, 5, false), mat, 0, 0, 0);
 	}
 	function cut(
 		parent: T.Object3D,
@@ -119,8 +119,8 @@ export function buildLaras(scene: T.Scene) {
 				depth,
 				bevelSize: bevel,
 				bevelThickness: bevel,
-				bevelSegments: 3,
-				curveSegments: 12,
+				bevelSegments: 1,
+				curveSegments: 6,
 			}),
 			mat,
 			x,
@@ -228,7 +228,7 @@ export function buildLaras(scene: T.Scene) {
 		y: number,
 		z: number,
 	) {
-		return mesh(parent, new T.TorusGeometry(radius, wire, 8, 72), mat, x, y, z);
+		return mesh(parent, new T.TorusGeometry(radius, wire, 6, 36), mat, x, y, z);
 	}
 	function backOf(parent: T.Object3D) {
 		const g = group(parent);

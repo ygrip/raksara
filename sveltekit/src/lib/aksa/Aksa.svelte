@@ -123,17 +123,32 @@
 		const fade = setTimeout(() => {
 			if (!document.activeElement?.matches('.invitation')) invitation = false;
 		}, 4800);
-		// Defer the 3D bundle until the page has painted. Data savers opt in by tapping.
+		// Defer the 3D bundle until the visitor interacts or the initial quiet window settles.
+		// Data savers opt in explicitly by tapping Aksa.
 		const connection = (navigator as Navigator & { connection?: { saveData: boolean } }).connection;
-		const timer = setTimeout(() => {
+		let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+		const wakeEvents = ['pointerdown', 'pointermove', 'keydown', 'scroll'] as const;
+		const clearWake = () => {
+			if (wakeTimer !== undefined) {
+				clearTimeout(wakeTimer);
+				wakeTimer = undefined;
+			}
+			for (const name of wakeEvents) window.removeEventListener(name, wakeUp, true);
+		};
+		function wakeUp() {
+			clearWake();
 			if (document.hidden) return;
 			if (!connection?.saveData) awake = true;
 			if (!positioning && !flying) travel();
-		}, 1400);
+		}
+		for (const name of wakeEvents) {
+			window.addEventListener(name, wakeUp, { passive: true, capture: true, once: true });
+		}
+		wakeTimer = setTimeout(wakeUp, 5800);
 		return () => {
 			clearTimeout(fade);
 			clearTimeout(keyTimer);
-			clearTimeout(timer);
+			clearWake();
 			clearTimeout(scrollTimer);
 			cancelAnimationFrame(followFrame);
 			stopFlight();

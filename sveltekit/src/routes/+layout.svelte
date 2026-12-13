@@ -12,7 +12,7 @@
 	import type { LayoutData } from './$types';
 	import ContentFooter from '$lib/components/ContentFooter.svelte';
 	import AdcashAutoTag from '$lib/components/AdcashAutoTag.svelte';
-	import { getGiscusConfig, resolveDefaultOgImage } from '$lib/seo';
+	import { getGiscusConfig, resolveDefaultOgImage, resolveOgLocale } from '$lib/seo';
 	import { resolveAdsenseConfig, isAdsensePathEligible } from '$lib/advertising.js';
 	import { assetUrl } from '$lib/utils';
 	import { themeTokens, themeBootstrap } from '$lib/theme';
@@ -115,6 +115,7 @@
 		String(config?.site_url || config?.url || page.url.origin).replace(/\/+$/, '')
 	);
 	const defaultOgImage = $derived(resolveDefaultOgImage(currentPath, siteRoot, config?.og_defaults));
+	const ogLocale = $derived(resolveOgLocale(config));
 	function isActiveLink(href: string): boolean {
 		const normalizedHref = href === '/' ? '/' : href.replace(/\/$/, '');
 		const normalizedPath = currentPath === '/' ? '/' : currentPath.replace(/\/$/, '');
@@ -556,7 +557,11 @@
 	{#if !routeOwnsCanonical}
 		<link rel="canonical" href={canonicalHref} />
 	{/if}
+	{#if config?.author}
+		<meta name="author" content={config.author} />
+	{/if}
 	<meta property="og:site_name" content={config?.hero_title ?? config?.title ?? ''} />
+	<meta property="og:locale" content={ogLocale} />
 	{#if !routeOwnsSocialMeta}
 		<meta property="og:type" content="website" />
 		<meta name="twitter:card" content="summary_large_image" />
@@ -571,6 +576,8 @@
 		<link id="hljs-light" rel="stylesheet" href="/vendor/hljs/styles/github.min.css" media={currentTheme === 'light' ? 'all' : 'not all'} />
 	{/if}
 </svelte:head>
+
+<a href="#content" class="skip-link">Skip to content</a>
 
 <!-- Static dot grid and accent lighting; fireflies are deferred, compositor-only CSS animation. -->
 <div class="bg-gradient" aria-hidden="true">
@@ -668,7 +675,7 @@
 		</nav>
 	</nav>
 
-	<main id="content">
+	<main id="content" tabindex="-1">
 		<div class="page-content">
 			{@render children()}
 			{#if !routeUsesLocalFooter}
@@ -693,6 +700,36 @@
 {/if}
 
 <style>
+	.skip-link {
+		position: fixed;
+		top: 12px;
+		left: 12px;
+		z-index: 10001;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: 999px;
+		border: 2px solid var(--accent);
+		background: var(--bg-primary);
+		color: var(--text-primary);
+		font-weight: 600;
+		text-decoration: none;
+		box-shadow: var(--card-shadow);
+		transform: translateY(-200%);
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.skip-link:focus,
+	.skip-link:focus-visible {
+		transform: translateY(0);
+		opacity: 1;
+		pointer-events: auto;
+		outline: 3px solid var(--text-primary);
+		outline-offset: 3px;
+	}
+
 	#content {
 		display: flex;
 		flex-direction: column;

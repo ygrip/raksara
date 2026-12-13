@@ -158,18 +158,29 @@
 
   function boxBlur(values: Float32Array, cols: number, rows: number, passes: number): Float32Array {
     let current = values;
+    const temp = new Float32Array(values.length);
     for (let pass = 0; pass < passes; pass += 1) {
-      const next = new Float32Array(current.length);
+      // Separable 1D horizontal + vertical 3-tap box blur (identical to 3x3 box blur, ~3x faster).
       for (let y = 0; y < rows; y += 1) {
+        const rowOffset = y * cols;
+        const lastX = cols - 1;
+        temp[rowOffset] = (current[rowOffset] * 2 + current[rowOffset + Math.min(1, lastX)]) / 3;
+        for (let x = 1; x < lastX; x += 1) {
+          const i = rowOffset + x;
+          temp[i] = (current[i - 1] + current[i] + current[i + 1]) / 3;
+        }
+        if (lastX > 0) {
+          temp[rowOffset + lastX] = (current[rowOffset + lastX - 1] + current[rowOffset + lastX] * 2) / 3;
+        }
+      }
+      const next = new Float32Array(current.length);
+      const lastY = rows - 1;
+      for (let y = 0; y < rows; y += 1) {
+        const prevRow = Math.max(0, y - 1) * cols;
+        const currRow = y * cols;
+        const nextRow = Math.min(lastY, y + 1) * cols;
         for (let x = 0; x < cols; x += 1) {
-          let sum = 0;
-          for (let oy = -1; oy <= 1; oy += 1) {
-            const yy = Math.max(0, Math.min(rows - 1, y + oy));
-            for (let ox = -1; ox <= 1; ox += 1) {
-              sum += current[yy * cols + Math.max(0, Math.min(cols - 1, x + ox))];
-            }
-          }
-          next[y * cols + x] = sum / 9;
+          next[currRow + x] = (temp[prevRow + x] + temp[currRow + x] + temp[nextRow + x]) / 3;
         }
       }
       current = next;
@@ -271,7 +282,7 @@
    */
   function analyse(image: HTMLImageElement): Analysis | null {
     const full = { sx: 0, sy: 0, sw: image.naturalWidth, sh: image.naturalHeight };
-    const cols = 96;
+    const cols = 64;
     const rows = Math.max(8, Math.round((cols * image.naturalHeight) / image.naturalWidth));
     const lum = readLuminance(image, full, cols, rows);
     if (!lum) return null;
@@ -367,10 +378,9 @@
     if (bounds.width < 2 || bounds.height < 2) return null;
 
     // Bound the number of cells the portrait analyses and repaints on every frame.
-    // A slightly wider grid retains the silhouette while reducing O(cols * rows) work.
-    // Keep fine strokes legible even in the narrowest hero slot.
+    // Narrow mobile screens use a slightly looser grid to keep main-thread work under 50ms.
     let spacing = 7.5;
-    if (bounds.width < 640) spacing = 6;
+    if (bounds.width < 640) spacing = 8.5;
     const cols = Math.ceil(bounds.width / spacing) + 1;
     const rows = Math.ceil(bounds.height / spacing) + 1;
     const originX = (bounds.width - (cols - 1) * spacing) / 2;
@@ -1079,6 +1089,8 @@
         // Decode off the main thread first; otherwise the first drawImage below
         // decodes the full photo synchronously inside a long task.
         await image.decode().catch(() => undefined);
+        // Yield a task before pixel readback and blur so the main thread stays responsive.
+        await new Promise((next) => setTimeout(next, 0));
         if (disposed) { finish(null); return; }
         try {
           const crop = { sx: 0, sy: 0, sw: image.naturalWidth, sh: image.naturalHeight };

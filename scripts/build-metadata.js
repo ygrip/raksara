@@ -2476,15 +2476,45 @@ async function prerender(posts, thoughts, portfolio, gallery, config, imageManif
   );
   console.log("  ✓ Prerendered homepage markup");
 
-  // Emit a slim home-bundle.json combining the three critical-path files so the
-  // home route can be bootstrapped with a single fetch instead of three separate ones.
+  // Emit a slim home-bundle.json containing only the data the homepage renders,
+  // avoiding redundant fetches and keeping the prerendered HTML payload small.
   try {
-    const profilePage = (pages || []).find((page) => page.slug === "profile");
+    const profilePage = (pages || []).find((page) => page.slug === "profile") ?? null;
+    const homePosts = posts.slice(0, SEO_INITIAL_COUNT);
+    const homeGallery = (gallery || []).slice(0, 3);
+    const homeThoughts = (thoughts || []).slice(0, 6);
+    const normalizeManifestKey = (raw) => {
+      if (!raw || typeof raw !== "string") return "";
+      let key = raw.trim().replace(/^https?:\/\/[^/]+/i, "").replace(/^\/+/, "").replace(/[?#].*$/, "");
+      key = key.replace(/^content\/content\//, "content/");
+      if (!key.startsWith("content/") && /^(assets|blog|gallery|pages|portfolio|thoughts)\//.test(key)) {
+        key = `content/${key}`;
+      }
+      return key;
+    };
+    const neededImages = new Set(["content/assets/images/gallery-cover.webp"]);
+    for (const post of homePosts) {
+      if (post?.cover) neededImages.add(normalizeManifestKey(post.cover));
+    }
+    for (const item of homeGallery) {
+      if (item?.image) neededImages.add(normalizeManifestKey(item.image));
+      if (item?.images?.[0]?.src) neededImages.add(normalizeManifestKey(item.images[0].src));
+    }
+    if (profilePage?.avatar) neededImages.add(normalizeManifestKey(profilePage.avatar));
+    if (profilePage?.cover) neededImages.add(normalizeManifestKey(profilePage.cover));
+    const homeImageManifest = {};
+    for (const key of neededImages) {
+      if (key && imageManifest && imageManifest[key]) {
+        homeImageManifest[key] = imageManifest[key];
+      }
+    }
     const homeBundle = {
-      config,
-      posts: posts.slice(0, SEO_INITIAL_COUNT),
-      profile: profilePage?.avatar ? { avatar: profilePage.avatar } : undefined,
-      homePrerender: { html: homeMarkup },
+      posts: homePosts,
+      portfolio: portfolio || [],
+      thoughts: homeThoughts,
+      gallery: homeGallery,
+      profile: profilePage,
+      imageManifest: homeImageManifest,
     };
     const bundleCacheFile = path.join(METADATA_DIR, "home-bundle.json");
     fs.writeFileSync(bundleCacheFile, JSON.stringify(homeBundle), "utf-8");
