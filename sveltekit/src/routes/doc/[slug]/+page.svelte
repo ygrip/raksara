@@ -68,7 +68,10 @@
 	<nav class="post-nav" aria-label="Documentation navigation">
 		{#if previousPage}
 			<a class="post-nav-link prev" href={previousPage.href}>
-				<span class="post-nav-label">← Previous</span>
+				<span class="post-nav-label">
+					<svg class="post-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+					Previous
+				</span>
 				<span class="post-nav-title">{previousPage.title}</span>
 			</a>
 		{:else}
@@ -76,7 +79,10 @@
 		{/if}
 		{#if nextPage}
 			<a class="post-nav-link next" href={nextPage.href}>
-				<span class="post-nav-label">Next →</span>
+				<span class="post-nav-label">
+					Next
+					<svg class="post-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m10 6 6 6-6 6M16 12H4" /></svg>
+				</span>
 				<span class="post-nav-title">{nextPage.title}</span>
 			</a>
 		{/if}

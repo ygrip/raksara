@@ -61,22 +61,26 @@
 </article>
 
 {#if previousPage || nextPage}
-<nav class="mx-auto mt-8 flex max-w-3xl justify-between gap-4" aria-label="Page navigation">
+<nav class="post-nav" aria-label="Page navigation">
 	{#if previousPage}
-		<a
-			href="/{previousPage}"
-			class="flex items-center gap-1 rounded-lg border px-4 py-2 text-sm transition-colors hover:opacity-80"
-			style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);"
-		>← Previous</a>
+		<a href="/{previousPage}" class="post-nav-link prev">
+			<span class="post-nav-label">
+				<svg class="post-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+				Previous
+			</span>
+			<span class="post-nav-title">{previousPage.split('/').at(-1)?.replace(/-/g, ' ') ?? previousPage}</span>
+		</a>
 	{:else}
 		<span></span>
 	{/if}
 	{#if nextPage}
-		<a
-			href="/{nextPage}"
-			class="flex items-center gap-1 rounded-lg border px-4 py-2 text-sm transition-colors hover:opacity-80"
-			style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);"
-		>Next →</a>
+		<a href="/{nextPage}" class="post-nav-link next">
+			<span class="post-nav-label">
+				Next
+				<svg class="post-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m10 6 6 6-6 6M16 12H4" /></svg>
+			</span>
+			<span class="post-nav-title">{nextPage.split('/').at(-1)?.replace(/-/g, ' ') ?? nextPage}</span>
+		</a>
 	{/if}
 </nav>
 {/if}
