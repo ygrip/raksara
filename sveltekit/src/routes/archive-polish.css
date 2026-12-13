@@ -40,7 +40,7 @@
 #app .gallery-list .gallery-card {
   position: relative;
   isolation: isolate;
-  padding: 14px;
+  padding: 0;
   border: 1px solid var(--hg-rule);
   border-radius: 16px 42px 16px 36px;
 }
@@ -58,11 +58,36 @@
   opacity: .48;
 }
 
-#app .gallery-list .gallery-card .gallery-card-img > img { object-fit: contain; }
+/* Size the mask to the photograph, not the letterbox around a panorama. */
+#app .gallery-list .gallery-card .gallery-card-img > img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  mask-image: linear-gradient(to bottom, transparent, black 12%, black 70%, transparent);
+}
+#app .gallery-list .gallery-card .gallery-card-img::after {
+  display: block;
+  inset: 0;
+  z-index: 0;
+  background: var(--lqip-url, none) center / cover;
+  opacity: .48;
+  filter: blur(12px);
+  mask-image: linear-gradient(black 45%, transparent);
+  pointer-events: none;
+}
 #app .gallery-list .gallery-card .gallery-card-img {
-  border-radius: 8px 28px 8px 8px;
+  margin: 0;
+  border-radius: 15px 41px 0 0;
+  background: transparent;
+  box-shadow: none;
   padding: 0;
   border: 0;
+}
+
+#app .gallery-list .gallery-card .gallery-card-info {
+  padding: 0 22px 24px;
 }
 
 #app .gallery-list .gallery-card-img:focus-visible {
