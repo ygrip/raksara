@@ -13,10 +13,15 @@
 	let initialized = $state(false);
 	const downloading = $derived(semantic.loading || localAnswers.loading);
 	const progress = $derived.by(() => {
+		if (localAnswers.loading && semantic.loading) return Math.floor((localAnswers.progress + semantic.progress) / 2);
 		if (localAnswers.loading) return localAnswers.progress;
 		return semantic.progress;
 	});
-	const notice = $derived(localAnswers.notice || semantic.notice);
+	const notice = $derived.by(() => {
+		if (downloading) return '';
+		if (semantic.ready && localAnswers.enabled && (localAnswers.notice || semantic.notice)) return 'Combined answers are ready.';
+		return localAnswers.notice || semantic.notice;
+	});
 	onMount(() => { void restoreLevel().then(() => { initialized = true; }); });
 	$effect(() => { onStatusChange?.(downloading || Boolean(notice)); });
 
@@ -32,7 +37,7 @@
 		semantic.notice = '';
 		localAnswers.notice = '';
 	}
-	function enable(level: 'search' | 'answers') {
+	function enable(level: 'search' | 'answers' | 'combined') {
 		chooseLevel(level);
 		close();
 	}
@@ -83,13 +88,14 @@
 	<p>Choose one level. Questions stay on this device. Switching keeps saved models. Downloads come from Hugging Face.</p>
 	{#if semantic.loading || localAnswers.loading}
 		{#if localAnswers.loading}
-			<p>Preparing Qwen3 · {localAnswers.progress}%</p>
+			<p>{localAnswers.status} · {localAnswers.progress}%</p>
 			<progress aria-label="Answer setup" value={localAnswers.progress} max="100"></progress>
-			<button class="remove" onclick={removeAnswers}>Cancel and delete</button>
-		{:else}
+			<button class="remove" onclick={removeAnswers}>Cancel and delete Qwen3</button>
+		{/if}
+		{#if semantic.loading}
 			<div class="meter"><span>{semantic.status}</span><strong>≈ {semantic.progress}%</strong></div>
 			<progress aria-label="Search setup" value={semantic.progress} max="100"></progress>
-			<button class="remove" onclick={removeSemantic}>Cancel and delete</button>
+			<button class="remove" onclick={removeSemantic}>Cancel and delete MiniLM</button>
 		{/if}
 		<p>You can browse while this downloads. Tap the progress above Aksa to return.</p>
 		<button class="primary" onclick={close}>Continue in background</button>
@@ -104,7 +110,7 @@
 			<div class="details">
 				<strong>Related search · ~163 MB</strong>
 				<p>MiniLM finds similar passages across languages, even with different wording.</p>
-				<button class="primary" aria-pressed={semantic.enabled} onclick={() => enable('search')}>
+				<button class="primary" aria-pressed={semantic.enabled && !localAnswers.enabled} onclick={() => enable('search')}>
 					{#if semantic.installed}Use saved MiniLM{:else}Enable smarter search · download{/if}
 				</button>
 				{#if semantic.installed || semantic.status}<button class="remove" onclick={removeSemantic}>Delete search model</button>{/if}
@@ -112,12 +118,22 @@
 			<div class="details">
 				<strong>Local answers · ~448 MB</strong>
 				<p>Qwen3 0.6B writes answers from retrieved excerpts. No MiniLM required. Slower on phones; check the sources for mistakes.</p>
-				<button class="primary" aria-pressed={localAnswers.enabled} onclick={() => enable('answers')}>
+				<button class="primary" aria-pressed={localAnswers.enabled && !semantic.enabled} onclick={() => enable('answers')}>
 					{#if localAnswers.installed}Use saved Qwen3
 					{:else if localAnswers.partial && localAnswers.progress}Resume Qwen3 · {localAnswers.progress}% saved
 					{:else}Download Qwen3 and enable{/if}
 				</button>
 				{#if localAnswers.installed || localAnswers.partial}<button class="remove" onclick={removeAnswers}>Delete answer model</button>{/if}
+			</div>
+			<div class="details">
+				<strong>Combined · ~576 MB total</strong>
+				<p>MiniLM finds passages across languages. Qwen3 uses them to answer. Preparation takes longer and uses more memory. Check the sources.</p>
+				<button class="primary" aria-pressed={localAnswers.enabled && semantic.enabled} onclick={() => enable('combined')}>
+					{#if semantic.installed && localAnswers.installed}Use both saved models
+					{:else if semantic.installed}Add Qwen3 · ~413 MB
+					{:else if localAnswers.installed}Add MiniLM · ~128 MB
+					{:else}Download both and enable{/if}
+				</button>
 			</div>
 		</fieldset>
 		<p>First-use estimates include the shared runtime from this site.</p>
@@ -128,7 +144,7 @@
 	<button class="badge" class:downloading bind:this={badge} onclick={show} aria-haspopup="dialog">
 		{#if downloading}
 			<span class="gem" aria-hidden="true"></span>
-			{#if localAnswers.loading}Qwen3{:else}MiniLM{/if}
+			{#if localAnswers.loading && semantic.loading}Both{:else if localAnswers.loading}Qwen3{:else if semantic.progress >= 60}Indexing{:else}MiniLM{/if}
 			<progress aria-label="Model download" max="100" value={progress}></progress>
 			<span class="percent">{progress}%</span>
 		{:else}

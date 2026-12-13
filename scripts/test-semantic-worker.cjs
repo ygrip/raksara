@@ -10,10 +10,11 @@ const embedded = [];
 const loads = [];
 const cache = {
   async match(key) { return saved.get(key)?.clone(); },
-  async put(key, response) { saved.set(key, response.clone()); }
+  async put(key, response) { saved.set(key, response.clone()); },
+  async delete(key) { return saved.delete(key); }
 };
 
-function start(entries) {
+function start(pages) {
   const messages = [];
   const listeners = [];
   const self = {
@@ -33,19 +34,13 @@ function start(entries) {
     },
     './model-storage': { ModelStorageError: class extends Error {}, searchRevision: 'fixed-revision' },
     './onnx': { async loadModel(name, revision, bytes, factory, cachedOnly) { loads.push(cachedOnly); return factory(); } },
-    '$lib/metadata': { metadataUrl: file => `/metadata/${file}?v=build` },
-    './search': { resultHref: (section, slug) => `/${section}/${slug}` }
   };
   const context = { exports: {}, require: name => dependencies[name], self, console, Response, Float32Array, Map, Number, Promise,
-    caches: { open: async () => cache },
-    fetch: async url => {
-      assert.equal(url, '/metadata/search-index.json?v=build');
-      return Response.json({ storedFields: entries });
-    }
+    caches: { open: async () => cache }
   };
   vm.runInNewContext(compiled, context);
   async function request(data, predicate) {
-    self.onmessage({ data });
+    self.onmessage({ data: { ...data, pages } });
     while (!messages.some(predicate)) await new Promise(resolve => listeners.push(resolve));
     return messages.find(predicate);
   }
@@ -53,30 +48,30 @@ function start(entries) {
 }
 
 async function main() {
-  const one = { title: 'One', slug: 'one', section: 'blog' };
-  const two = { title: 'Two', slug: 'two', section: 'blog' };
-  const first = start({ 0: one });
+  const page = { title: 'One', href: '/one/', section: 'blog', passages: ['Intro', 'Deeper context'] };
+  const first = start([page]);
   await first.request({ cache: 'model', cachedOnly: false }, message => message.ready);
-  assert.equal(embedded.filter(text => text === 'One ').length, 1);
-  const second = start({ 0: one, 1: two });
-  await second.request({ cache: 'model', cachedOnly: true }, message => message.ready);
-  assert.deepEqual(loads, [false, true]);
-  assert.equal(embedded.filter(text => text === 'One ').length, 1);
-  assert.equal(embedded.filter(text => text === 'Two ').length, 1);
-  const third = start({ 0: { ...one, title: 'Changed' } });
-  await third.request({ cache: 'model', cachedOnly: true }, message => message.ready);
-  assert.equal(embedded.filter(text => text === 'Changed ').length, 1);
-  const updated = start({ 0: { ...one, title: 'Changed', body: 'New content' } });
+  assert.deepEqual(embedded, ['One  Intro', 'One  Deeper context']);
+  // Fixture vectors use length, so match only the second passage.
+  const query = 'x'.repeat('One  Deeper context'.length);
+  const result = await first.request({ id: 1, query }, message => message.id === 1);
+  assert.equal(result.results[0].excerpt, 'Deeper context');
+  assert.deepEqual(embedded.slice(2), [query]);
+  const restart = start([page]);
+  await restart.request({ cache: 'model', cachedOnly: true }, message => message.ready);
+  assert.deepEqual(embedded.slice(3), ['One'], 'only warm up on a cache hit');
+  const updated = start([{ ...page, passages: ['Intro', 'Updated content'] }]);
   await updated.request({ cache: 'model', cachedOnly: true }, message => message.ready);
+  assert.deepEqual(loads, [false, true, true]);
+  assert.deepEqual(embedded.slice(4), ['One  Updated content']);
   const stored = await (await cache.match('/.aksa/search-vectors-v1')).json();
-  assert.deepEqual(stored.vectors.map(([text]) => text), ['Changed  New content']);
-  const passages = Array.from({ length: 9 }, (_, i) => `passage ${i}`);
-  const result = await second.request({ id: 1, query: 'question', passages }, message => message.id === 1);
-  assert.equal(result.scores.length, 8);
-  assert.equal(embedded.filter(text => text.startsWith('passage')).length, 8);
-  await second.request({ id: 2, query: 'question', passages }, message => message.id === 2);
-  assert.equal(embedded.filter(text => text === 'question').length, 1);
-  assert.equal(embedded.filter(text => text.startsWith('passage')).length, 8);
-  console.log('Semantic worker cache and bounded passage retrieval passed');
+  assert.deepEqual(stored.vectors.map(([text]) => text), ['One  Intro', 'One  Updated content']);
+  const checkpoint = '/.aksa/passages-partial-v1';
+  saved.set(checkpoint, Response.json({ revision: 'fixed-revision', vectors: [['One  Resumed', Array(384).fill(0)]] }));
+  const resumed = start([{ ...page, passages: ['Resumed', 'New passage'] }]);
+  await resumed.request({ cache: 'model', cachedOnly: true }, message => message.ready);
+  assert.equal(embedded.includes('One  Resumed'), false);
+  assert.equal(saved.has(checkpoint), false);
+  console.log('Passages prepared before ready; query-only embedding, cached restart and incremental update passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

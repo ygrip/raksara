@@ -334,7 +334,7 @@
 			});
 			if (request !== sequence) return;
 			if (data && (data.citations.length || data.links.length)) {
-				if (localAnswers.enabled) answer = 'Checking published passages on this device…';
+				if (localAnswers.enabled && !localAnswers.loading) answer = 'Writing from published sources…';
 				const generated = await synthesize(text, data);
 				if (request !== sequence) return;
 				results = hits.slice(0, 3);
@@ -411,6 +411,7 @@
 				Smarter search ·
 				{#if localAnswers.loading}Qwen3 {localAnswers.progress}%
 				{:else if semantic.loading}{semantic.status}
+				{:else if localAnswers.enabled && semantic.ready}Combined
 				{:else if localAnswers.enabled}Local answers
 				{:else if semantic.enabled}Related search
 				{:else}Basic{/if}

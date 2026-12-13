@@ -20,6 +20,10 @@ let database: ReturnType<typeof buildIndex>;
 async function search({ id, terms, documents }: { id: number; terms: string[]; documents?: SearchDocument[] }) {
 	if (documents) database = buildIndex(documents);
 	const db = await database;
+	if (!terms.length) {
+		self.postMessage({ id, rows: [] });
+		return;
+	}
 	// Only quoted literal prefixes enter the MATCH grammar, never raw user syntax.
 	const expression = terms.map(term => `"${term.replaceAll('"', '""')}"*`).join(' OR ');
 	const rows = db.selectValues('SELECT rowid - 1 FROM pages WHERE pages MATCH ? ORDER BY bm25(pages, 6, 3, 2, 1), rowid LIMIT 50', [expression]);

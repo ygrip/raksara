@@ -1,5 +1,6 @@
 import { answerCache, answerCheckpoint, answerInstalled, deleteModel } from './model-storage';
 import { restoreSemantic, semantic, startSemantic, toggleSemantic } from './semantic.svelte';
+import { prepareSite } from './site';
 import type { Evidence } from './evidence';
 
 const preference = 'aksa-local-answers';
@@ -22,8 +23,10 @@ async function restore() {
 		localAnswers.installed = await answerInstalled();
 		localAnswers.partial = !localAnswers.installed && await caches.has(answerCache);
 		if (localAnswers.partial) localAnswers.progress = await answerCheckpoint();
-		localAnswers.enabled = localAnswers.installed && localStorage.getItem(preference) === 'true' && !semantic.enabled;
-		if (localAnswers.partial && sessionStorage.getItem('aksa-downloading') === 'true' && !semantic.enabled) {
+		localAnswers.enabled = localAnswers.installed && localStorage.getItem(preference) === 'true';
+		if (semantic.enabled) startSemantic();
+		if (localAnswers.enabled) start(true);
+		if (localAnswers.partial && sessionStorage.getItem('aksa-downloading') === 'true') {
 			start(false);
 		}
 	} catch (error) { console.warn('[Aksa] Could not restore answer model', error); }
@@ -52,18 +55,18 @@ function stop() {
 	pending = undefined;
 }
 
-export function chooseLevel(level: 'basic' | 'search' | 'answers') {
-	stop();
-	remember(false);
+export function chooseLevel(level: 'basic' | 'search' | 'answers' | 'combined') {
+	const wantsSearch = level === 'search' || level === 'combined';
+	const wantsAnswers = level === 'answers' || level === 'combined';
 	localAnswers.status = '';
 	semantic.status = '';
-	if (level === 'search') {
-		if (!semantic.enabled) startSemantic();
-		return;
+	if (!wantsAnswers) {
+		stop();
+		remember(false);
 	}
-	if (semantic.enabled) toggleSemantic();
-	semantic.status = '';
-	if (level === 'answers') start(localAnswers.installed);
+	if (wantsSearch) startSemantic();
+	else if (semantic.enabled) toggleSemantic();
+	if (wantsAnswers && !worker) start(localAnswers.installed);
 }
 
 function fail(reason: string) {
@@ -75,7 +78,7 @@ function fail(reason: string) {
 			if (!worker && localAnswers.partial) localAnswers.progress = progress;
 		}).catch(error => console.warn('[Aksa] Could not read checkpoint', error));
 	}
-	localAnswers.notice = 'Local answers unavailable. Using basic mode.';
+	localAnswers.notice = 'Local answers unavailable. Using published excerpts.';
 }
 
 function generate() {
@@ -94,16 +97,18 @@ function start(cachedOnly: boolean) {
 		const next = new Worker(new URL('./answer.worker.ts', import.meta.url), { type: 'module' });
 		worker = next;
 		next.onerror = () => {
-			if (worker === next) fail('Could not start local answers. Basic mode is active.');
+			if (worker === next) fail('Could not start local answers. Using published excerpts.');
 		};
 		next.onmessage = ({ data }) => {
 			if (worker !== next) return;
 			if (data.failed) return fail(data.reason);
+			if (data.status) localAnswers.status = data.status;
 			if (data.progress !== undefined) localAnswers.progress = Math.max(localAnswers.progress, data.progress);
 			if (data.ready) {
 				trackTransfer(false);
 				ready = true;
 				localAnswers.installed = true;
+				localAnswers.status = '';
 				localAnswers.partial = false;
 				localAnswers.loading = false;
 				remember(true);
@@ -114,7 +119,16 @@ function start(cachedOnly: boolean) {
 				pending = undefined;
 			}
 		};
-		next.postMessage({ type: 'load', cachedOnly });
+		localAnswers.status = 'Preparing site search…';
+		void prepareSite().then(pages => {
+			if (worker !== next) return;
+			localAnswers.status = 'Preparing Qwen3…';
+			const sample = pages[0]?.passages[0]?.slice(0, 200) ?? '';
+			next.postMessage({ type: 'load', cachedOnly, sample });
+		}).catch(error => {
+			console.warn('[Aksa] Site preparation failed', error);
+			if (worker === next) fail('Site unavailable. Try again when connected.');
+		});
 	} catch (error) {
 		console.warn('[Aksa] Answer worker unavailable', error);
 		fail('Local answers require browser storage and WebAssembly.');
@@ -149,16 +163,15 @@ function supported(text: string, passages: string[]) {
 }
 
 export async function synthesize(question: string, data: Evidence) {
-	if (!localAnswers.enabled || pending || !['Sources', 'Guide', 'ComparePair'].includes(data.layout)) return;
+	if (!localAnswers.enabled || !ready || pending || !['Sources', 'Guide', 'ComparePair'].includes(data.layout)) return;
 	if (/\b(born|birth|birthday|lahir|kelahiran|ulang tahun)\b/i.test(question)) return;
 	const passages = data.citations.filter(item => item.excerpt).slice(0, 3)
-		.map(item => `${item.title.slice(0, 100)}: ${item.excerpt.slice(0, 400)}`);
+		.map(item => `${item.title.slice(0, 100)}: ${item.excerpt.slice(0, 520)}`);
 	if (!passages.length || (data.layout === 'ComparePair' && passages.length < 2)) return;
-	if (!worker) start(true);
 	if (!worker) return;
 	const { promise, resolve } = Promise.withResolvers<string>();
 	pending = { id: ++serial, question: question.slice(0, 300), passages, resolve };
-	const timer = setTimeout(() => fail('Local answers took too long. Basic mode is active.'), 45000);
+	const timer = setTimeout(() => fail('Local answers took too long. Using published excerpts.'), 45000);
 	try {
 		generate();
 		const text = await promise;

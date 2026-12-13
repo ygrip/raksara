@@ -1,8 +1,7 @@
 import type { Destination } from './commands';
 import { contextualAnswer, type RecordPage } from './context';
-import { publicPath } from './page-actions';
-import { loadAnswerSources, resultHref } from './search';
-import { semantic, semanticPassages, type Match } from './semantic.svelte';
+import { sitePages } from './site';
+import type { Match } from './semantic.svelte';
 
 export interface Citation { title: string; href: string; excerpt: string; date?: string; category?: string; headings?: string[] }
 export interface Reference { url: string; label: string; kind: string; source: Citation }
@@ -72,58 +71,54 @@ function linkAnswer(query: string, words: string[], pages: RecordPage[]): Eviden
 	return { layout: 'AccountCard', message: 'Links from published pages', citations: [], links };
 }
 
-// Only rerank a bounded shortlist. The displayed text always comes from the source.
-async function passages(query: string, words: string[], pages: RecordPage[], hits: Match[]) {
-	const ranks = new Map(hits.map((hit, index) => [hit.href, index]));
+// Only use semantic passages belonging to the current published page. Resolve
+// title and exact-word matches locally without a second round of model calls.
+function passages(words: string[], pages: RecordPage[], hits: Match[]) {
+	const ranks = new Map(hits.map((hit, index) => [hit.href, { index, excerpt: hit.excerpt }]));
+	const hasSemanticHits = hits.some(hit => hit.excerpt);
 	const candidates = [];
-	for (const { doc, citation } of pages) {
+	for (const page of pages) {
+		const { doc, citation } = page;
 		const rank = ranks.get(citation.href);
 		const title = coverage(doc.title, words);
-		if (!words.length) continue;
-		const sentences = doc.text.split(/\n+|(?<=[.!?。])\s+/);
+		if (!rank && !title && hasSemanticHits) continue;
+		const semantic = rank?.excerpt;
 		let best = '';
 		let score = 0;
-		for (const sentence of sentences) {
-			if (sentence.length < 16) continue;
-			const relevance = coverage(sentence, words);
-			if (relevance <= score) continue;
-			score = relevance;
-			best = sentence.trim();
-			if (score === words.length) break;
+		for (const passage of page.passages) {
+			const relevance = words.filter(word => passage.lower.includes(word)).length;
+			let weight = relevance;
+			if (semantic === passage.text) weight += 1.5;
+			if (weight <= score) continue;
+			score = weight;
+			best = passage.text;
 		}
 		if (!score && !title) continue;
-		if (rank === undefined && Math.max(score, title) < words.length) continue;
-		if (!best) best = sentences[0];
+		if (!rank && Math.max(score, title) < words.length) continue;
+		if (!best) best = page.passages[0]?.text ?? '';
 		if (best.startsWith(doc.title + ' ')) best = best.slice(doc.title.length).trimStart();
-		if (best.length > 320) best = best.slice(0, 317) + '…';
 		let weight = title * 4 + score;
-		if (rank !== undefined) weight += 6 / (rank + 1);
+		if (rank) weight += 6 / (rank.index + 1);
 		candidates.push({ citation: { ...citation, excerpt: best }, weight });
 	}
-	const shortlist = candidates.sort((a, b) => b.weight - a.weight).slice(0, 8);
-	if (semantic.enabled && semantic.ready && shortlist.length > 1) {
-		const scores = await semanticPassages(query, shortlist.map(({ citation }) => `${citation.title}: ${citation.excerpt}`));
-		shortlist.forEach((item, i) => item.weight += 8 * (scores[i] ?? 0));
-		shortlist.sort((a, b) => b.weight - a.weight);
-	}
 	const unique = new Map<string, Citation>();
-	for (const { citation } of shortlist) {
+	for (const { citation } of candidates.sort((a, b) => b.weight - a.weight)) {
 		if (!unique.has(citation.href)) unique.set(citation.href, citation);
+		if (unique.size === 3) break;
 	}
-	return [...unique.values()].slice(0, 3);
+	return [...unique.values()];
 }
 
 export async function evidence(query: string, hits: Match[], nav: Destination[]): Promise<Evidence> {
-	const pages: RecordPage[] = [];
-	for (const doc of await loadAnswerSources()) {
-		const href = resultHref(doc.section, doc.slug);
-		if (!publicPath(href)) continue;
-		pages.push({ doc, citation: { title: doc.title, href, excerpt: '', date: doc.date, category: doc.category, headings: doc.headings } });
-	}
+	const pages = await sitePages();
 	const words = tokens(query);
-	const answer = contextualAnswer(query, pages) ?? linkAnswer(query, words, pages);
+	const matches = new Map<string, string>();
+	for (const hit of hits) {
+		if (hit.excerpt) matches.set(hit.href, hit.excerpt);
+	}
+	const answer = contextualAnswer(query, pages, matches) ?? linkAnswer(query, words, pages);
 	if (answer) return answer;
-	const citations = await passages(query, words, pages, hits);
+	const citations = passages(words, pages, hits);
 	if (!citations.length && words.length) {
 		for (const item of nav) {
 			if (coverage(item.label, words) === words.length) citations.push({ title: item.label, href: item.href, excerpt: '' });
