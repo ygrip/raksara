@@ -114,48 +114,75 @@
 
 <style>
 	.infinite-scroll-sentinel {
-		min-height: 64px;
+		min-height: 68px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.65rem;
-		padding: 1rem;
-		color: var(--text-tertiary);
-		font-size: 0.8rem;
+		gap: 0.75rem;
+		padding: 1.25rem 1rem;
+		color: var(--text-secondary);
+		font-size: 0.85rem;
+		font-variant-numeric: tabular-nums;
 		text-align: center;
 	}
 
 	.infinite-scroll-spinner {
-		width: 1rem;
-		height: 1rem;
-		border: 2px solid var(--border-color);
-		border-top-color: var(--accent);
+		width: 1.1rem;
+		height: 1.1rem;
+		border: 2px solid var(--hg-rule, var(--border-color));
+		border-top-color: var(--hg-accent-text, var(--accent));
 		border-radius: 999px;
-		animation: infinite-scroll-spin 0.7s linear infinite;
+		animation: infinite-scroll-spin 0.75s linear infinite;
 	}
 
 	.infinite-scroll-hint {
-		opacity: 0.7;
+		opacity: 0.82;
 	}
 
 	.infinite-scroll-end {
-		opacity: 0.65;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--text-tertiary);
+		letter-spacing: 0.02em;
+	}
+
+	.infinite-scroll-end::before,
+	.infinite-scroll-end::after {
+		content: '';
+		width: 28px;
+		height: 1px;
+		background: linear-gradient(90deg, transparent, var(--hg-brass, var(--accent)), transparent);
+		opacity: 0.7;
 	}
 
 	.infinite-scroll-fallback {
-		border: 1px solid var(--accent-border);
-		border-radius: var(--radius-sm);
-		background: var(--accent-subtle);
-		color: var(--accent);
-		padding: 0.5rem 1rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 44px;
+		border: 1px solid var(--hg-glass-edge, var(--accent-border));
+		border-radius: 999px;
+		background: var(--hg-gloss, none), var(--hg-glass-fill, var(--accent-subtle));
+		box-shadow: var(--hg-glass-shadow, none);
+		color: var(--text-primary);
+		padding: 0.5rem 1.35rem;
 		font: inherit;
+		font-weight: 600;
 		cursor: pointer;
+		transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s var(--hg-ease, ease);
 	}
 
 	.infinite-scroll-fallback:hover,
 	.infinite-scroll-fallback:focus-visible {
-		border-color: var(--accent);
-		background: var(--bg-hover);
+		border-color: var(--hg-accent-text, var(--accent));
+		background: var(--hg-gloss, none), var(--hg-glass-fill-hover, var(--bg-hover));
+		transform: translateY(-1px);
+	}
+
+	.infinite-scroll-fallback:focus-visible {
+		outline: 2px solid var(--hg-accent-text, var(--accent));
+		outline-offset: 3px;
 	}
 
 	@keyframes infinite-scroll-spin {
@@ -165,6 +192,12 @@
 	@media (prefers-reduced-motion: reduce) {
 		.infinite-scroll-spinner {
 			animation: none;
+		}
+		.infinite-scroll-fallback {
+			transition: none;
+		}
+		.infinite-scroll-fallback:hover {
+			transform: none;
 		}
 	}
 </style>

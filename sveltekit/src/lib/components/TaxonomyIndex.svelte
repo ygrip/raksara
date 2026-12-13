@@ -185,9 +185,12 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 16px;
-		margin-top: 24px;
+		gap: 14px;
+		margin-top: 28px;
+		padding-top: 20px;
+		border-top: 1px solid var(--hg-rule, var(--border-color));
 		font-size: 13px;
+		font-variant-numeric: tabular-nums;
 		color: var(--text-secondary);
 	}
 
@@ -199,15 +202,17 @@
 	.taxonomy-result-count.with-companion { min-height: 48px; }
 	.taxonomy-result-count {
 		margin: 4px 0 14px;
-		color: var(--text-tertiary);
-		font-size: 12.5px;
+		color: var(--text-secondary);
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.taxonomy-match {
-		padding: 0 1px;
-		border-radius: 3px;
-		background: color-mix(in srgb, var(--accent) 28%, transparent);
-		color: inherit;
+		padding: 0 3px;
+		border-radius: 4px;
+		background: var(--hg-brass, color-mix(in srgb, var(--accent) 28%, transparent));
+		color: var(--hg-paper, inherit);
+		font-weight: 650;
 	}
 
 	.taxonomy-clear {

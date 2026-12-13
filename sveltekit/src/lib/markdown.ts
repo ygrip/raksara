@@ -1134,6 +1134,18 @@ export async function initCharts(container: HTMLElement): Promise<void> {
       };
     }
 
+    // Apply Pusaka typography and ink defaults so charts match dark smoked glass and light parchment.
+    const rootStyle = getComputedStyle(document.documentElement);
+    const chartDefaults = (Chart as { defaults?: { color?: string; borderColor?: string; font?: { family?: string } } }).defaults;
+    if (chartDefaults) {
+      const ink = rootStyle.getPropertyValue('--text-secondary').trim();
+      const rule = rootStyle.getPropertyValue('--border-color').trim();
+      const font = rootStyle.getPropertyValue('--font-sans').trim();
+      if (ink) chartDefaults.color = ink;
+      if (rule) chartDefaults.borderColor = rule;
+      if (font && chartDefaults.font) chartDefaults.font.family = font;
+    }
+
     charts.forEach((el) => {
       el.dataset['chartInit'] = '1';
       const config = decodeURIComponent(el.dataset['chartConfig'] ?? '{}');
@@ -1422,8 +1434,8 @@ async function renderMermaid(container: HTMLElement): Promise<void> {
     const isDark = root.getAttribute('data-theme') !== 'light';
     const styles = getComputedStyle(root);
     const accent = styles.getPropertyValue('--accent').trim() || '#b76e00';
-    const surface = isDark ? '#1b1814' : '#fffdf9';
-    const text = isDark ? '#f4eee4' : '#29251f';
+    const surface = isDark ? '#222d29' : '#fff7e5';
+    const text = isDark ? '#fff4da' : '#302419';
     // Mermaid requires concrete colours, not CSS variables or color-mix strings.
     const swatch = document.createElement('canvas');
     swatch.width = swatch.height = 1;
@@ -1435,7 +1447,7 @@ async function renderMermaid(container: HTMLElement): Promise<void> {
       return '#' + Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map(n => n.toString(16).padStart(2, '0')).join('');
     };
     const node = mix(16);
-    const line = isDark ? '#cbc2b4' : '#5d554b';
+    const line = isDark ? '#e6b76c' : '#81511d';
     mermaid.initialize({
       startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
       // SVG text avoids host prose CSS changing foreignObject measurements.

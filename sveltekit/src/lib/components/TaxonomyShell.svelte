@@ -187,9 +187,38 @@
 {/if}
 
 <style>
-	.taxonomy-start-here { margin: 16px 0 28px; color: var(--text-secondary); }
-	.taxonomy-start-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-	.taxonomy-detail-status { min-height: 120px; color: var(--text-secondary); }
-	.taxonomy-detail-pagination { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:16px; margin:24px 0; }
-	.taxonomy-detail-pagination a { min-height:44px; }
+	.taxonomy-start-here {
+		margin: 20px 0 28px;
+		padding: 20px 22px;
+		border: 1px solid var(--hg-rule, var(--border-color));
+		border-radius: var(--hg-radius-card, 20px);
+		background: var(--hg-sheen, none), var(--hg-comp-fill, var(--bg-card));
+		box-shadow: var(--hg-rim, none), var(--card-shadow, none);
+		color: var(--text-secondary);
+	}
+	.taxonomy-start-here p { margin: 0; }
+	.taxonomy-start-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+	.taxonomy-detail-status {
+		min-height: 96px;
+		padding: 20px 22px;
+		margin: 16px 0;
+		border: 1px solid var(--hg-rule, var(--border-color));
+		border-radius: var(--hg-radius-card, 20px);
+		background: var(--hg-sheen, none), var(--hg-comp-fill, var(--bg-card));
+		box-shadow: var(--hg-rim, none), var(--card-shadow, none);
+		color: var(--text-secondary);
+	}
+	.taxonomy-detail-pagination {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 14px;
+		margin: 28px 0;
+		padding-top: 20px;
+		border-top: 1px solid var(--hg-rule, var(--border-color));
+		font-variant-numeric: tabular-nums;
+		color: var(--text-secondary);
+	}
+	.taxonomy-detail-pagination a { min-height: 44px; }
 </style>
