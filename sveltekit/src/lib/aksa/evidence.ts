@@ -96,7 +96,7 @@ function passages(words: string[], pages: RecordPage[], hits: Match[]) {
 		if (!score && !title) continue;
 		if (!rank && Math.max(score, title) < words.length) continue;
 		if (!best) best = page.passages[0]?.text ?? '';
-		if (best.startsWith(doc.title + ' ')) best = best.slice(doc.title.length).trimStart();
+		while (doc.title && best.startsWith(doc.title + ' ')) best = best.slice(doc.title.length).trimStart();
 		let weight = title * 4 + score;
 		if (rank) weight += 6 / (rank.index + 1);
 		candidates.push({ citation: { ...citation, excerpt: best }, weight });

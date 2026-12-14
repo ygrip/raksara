@@ -33,6 +33,10 @@ try {
 				return {
 					postMessage(data) {
 						window.requests.push(data);
+						if (window.holdGeneration && data.question) {
+							window.finishAnswer = () => this.onmessage({ data: { id: data.id, text: 'Raksara is a SvelteKit publishing engine.' } });
+							return;
+						}
 						if (window.paused) {
 							this.onmessage({ data: { progress: 37 } });
 							return;
@@ -107,6 +111,49 @@ try {
 	const follow = await page.evaluate(() => window.requests.at(-1));
 	assert.match(follow.question, /Raksara vs Testara/);
 	assert.equal(follow.passages.length, 2);
+	await page.evaluate(() => { window.holdGeneration = true; });
+	const counts = () => page.evaluate(() => [window.requests.length, window.searchRequests.length]);
+	const before = await counts();
+	for (const question of ['who is yunaz', 'Siapa Yunaz?', 'Who is Yunaz Gilang Ramadhan?']) {
+		await ask(question);
+		assert.match(await box.innerText(), /software QA/);
+		assert.equal(await box.locator('a[data-result]').getAttribute('href'), '/profile/');
+		assert.deepEqual(await counts(), before);
+	}
+	const published = await page.evaluate(async () => {
+		const pages = await (await fetch('/metadata/answer-sources.json')).json();
+		return pages.filter(item => item.section === 'portfolio' && item.date)
+			.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+	});
+	const projectLinks = () => box.locator('a[data-result]').evaluateAll(nodes => nodes.map(node => node.pathname));
+	const paths = published.map(item => `/portfolio/${item.slug}/`);
+	await ask('show me his latest project');
+	assert.deepEqual(await projectLinks(), paths.slice(0, 1));
+	assert((await box.innerText()).includes(published[0].date));
+	const visibleAnswer = await box.locator('.response, .answer-sheet').allInnerTexts();
+	assert.equal(visibleAnswer.join(' ').split(published[0].title).length - 1, 1);
+	await box.locator('.history summary').click();
+	await box.locator('.history').getByText('who is yunaz', { exact: true }).first().waitFor();
+	await box.locator('.history summary').click();
+	await ask('What does it do?');
+	assert.deepEqual(await projectLinks(), paths.slice(0, 1));
+	await ask('What came before that?');
+	assert.deepEqual(await projectLinks(), paths.slice(1, 2));
+	await ask('show me his 3 latest projects');
+	assert.deepEqual(await projectLinks(), paths.slice(0, 3));
+	await ask('What about the second one?');
+	assert.deepEqual(await projectLinks(), paths.slice(1, 2));
+	await ask('Tampilkan proyek terbarunya');
+	assert.deepEqual(await projectLinks(), paths.slice(0, 1));
+	assert.deepEqual(await counts(), before);
+	await ask('What is Raksara?');
+	assert.match(await box.innerText(), /SvelteKit/);
+	await page.waitForFunction(() => Boolean(window.finishAnswer));
+	await ask('who is yunaz');
+	await page.evaluate(() => window.finishAnswer());
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+	assert.match(await box.innerText(), /software QA/);
+	assert.doesNotMatch(await box.innerText(), /Local AI|Writing from published sources/);
 	await settings();
 	await dialog.getByRole('button', { name: /Use basic/ }).click();
 	assert(await page.evaluate(() => window.stopped));

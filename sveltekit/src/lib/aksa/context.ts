@@ -1,5 +1,6 @@
 import type { Citation, Evidence } from './evidence';
 import type { AnswerSource } from './search';
+import { sitePages } from './site';
 
 export interface RecordPage { doc: AnswerSource; citation: Citation; passages: { text: string; lower: string }[] }
 
@@ -33,6 +34,24 @@ export function withContext(query: string, previous?: Evidence) {
 	}
 	if (first.href === '/profile/') return query.replace(/\b(he|his|dia)\b/i, first.title);
 	return query;
+}
+
+// Direct identity lookups need neither a search ranking nor a generated paraphrase.
+export async function profileIntroduction(query: string): Promise<Evidence | undefined> {
+	const match = normalize(query).match(/^(?:who is|who s|siapa|siapakah|tell me about|ceritakan tentang|about|tentang) (.+)$/);
+	if (!match) return;
+	const profile = (await sitePages()).find(page => page.citation.href === '/profile/');
+	if (!profile) return;
+	const name = normalize(profile.doc.title);
+	const subject = match[1];
+	if (!name || !(subject === name || name.startsWith(subject + ' ') || /^(the author|author|penulis)$/.test(subject))) return;
+
+	const intro = overview(profile);
+	// Keep complete opening sentences, not the next section's heading.
+	const sentences = intro.excerpt.match(/[^.!?]+[.!?]+(?=\s|$)/gu);
+	if (sentences?.length) intro.excerpt = sentences.slice(0, 3).join('').trim();
+	if (!intro.excerpt) return;
+	return { layout: 'Sources', message: 'From the profile', citations: [intro], links: [] };
 }
 
 function profileBirth(profile: RecordPage): Evidence {
@@ -97,9 +116,5 @@ export function contextualAnswer(query: string, pages: RecordPage[], matches: Ma
 	if (named.length === 1 && !birth.test(query) && /\b(how|why|features?|technology|stack|details|more|bagaimana|kenapa|fitur|lanjut|selengkapnya)\b/i.test(query)) {
 		return { layout: 'Sources', message: 'From the portfolio', citations: [projectDetail(named[0], query, matches)], links: [] };
 	}
-	if (/\b(latest|recent|newest|terbaru)\b/i.test(query) && /\b(posts?|articles?|blog|artikel|tulisan)\b/i.test(query)) {
-		const dated = pages.filter(page => page.doc.section === 'blog' && page.doc.date && Number.isFinite(Date.parse(page.doc.date)));
-		dated.sort((a, b) => Date.parse(b.doc.date!) - Date.parse(a.doc.date!));
-		if (dated.length) return { layout: 'Timeline', message: 'Recently published articles', citations: dated.slice(0, 5).map(overview), links: [] };
-	}
+
 }

@@ -613,7 +613,7 @@
 		</svg>
 		{#if awake}
 			<span class="actor" class:hop={beat === 'hop'} class:peck={beat === 'peck'}>
-				<Stage {setReady} {ready} {reveal} engaged={asking && !inactive && !blocked} {...pose} angle={viewAngle} {still} />
+				<Stage perched={searching || (!!target && !flying && beat !== 'peek' && !positioning)} {setReady} {ready} {reveal} engaged={asking && !inactive && !blocked} {...pose} angle={viewAngle} {still} />
 			</span>
 		{/if}
 		{#if beat === 'sleep'}<span class="snore" aria-hidden="true">z ᶻ</span>{/if}
@@ -654,6 +654,7 @@
 	.actor {position:absolute;inset:0;pointer-events:none;transform-origin:50% 79%}
 	.perched {width:var(--perch-size);height:var(--foot);border-radius:14px}
 	.perched .actor {height:var(--perch-size)}
+	:is(.perched, .searching):not(.flying,.peeking) .portrait {clip-path:inset(0 0 17% 0)}
 	.perched[data-mood="Jumping"] {transform-origin:50% 100%}
 	.grounded {--ground-size:clamp(96px,9vw,126px);top:auto!important;bottom:0;height:calc(var(--ground-size) * .79);border-radius:16px}
 	.grounded .actor {height:var(--ground-size)}
@@ -678,7 +679,7 @@
 	.snore {position:absolute;right:-8px;top:-6px;pointer-events:none;font:bold 16px Georgia;color:var(--text-primary);animation:doze 2.5s ease-in-out 2}
 	.sleeping .actor {animation:breathe 2.5s ease-in-out 2}
 	@keyframes hop {0%,100%{transform:scale(1)}22%{transform:scale(1.035,.91)}60%{transform:scale(.99,1.025)}}
-	@keyframes peck {0%,100%{transform:none}28%{transform:rotate(12deg)}52%,60%{transform:rotate(-17deg) scaleY(.74)}}
+	@keyframes peck {0%,100%{transform:none}28%{transform:scaleY(1.03)}52%,60%{transform:scaleY(.74)}}
 	@keyframes fracture {
 		0%,100% {stroke-dashoffset:1;opacity:0}
 		14%,64% {stroke-dashoffset:0;opacity:1}

@@ -12,7 +12,8 @@
   --hg-radius: 28px;
   --hg-radius-card: 20px;
   --hg-scroll: url('/heritage/pusaka-scroll.svg');
-  --hg-kawung: url('/heritage/pusaka-kawung.svg');
+  /* This mask is shared by inline and route CSS with different base URLs. */
+  --hg-kawung: url('../../static/heritage/pusaka-kawung.svg?inline');
   --hg-rule: color-mix(in srgb, var(--hg-brass) 48%, transparent);
   --hg-ease: var(--ease-smooth-out);
   --hg-tr: url('/heritage/ukiran-corner-tr.webp');

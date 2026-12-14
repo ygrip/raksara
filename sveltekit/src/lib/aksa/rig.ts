@@ -5,6 +5,7 @@ export interface Pose {
 	lift?: ChipLift;
 	heading?: () => number;
 	engaged?: boolean;
+	perched?: boolean;
 	mood: string;
 	form: string;
 	angle: number;
@@ -30,6 +31,7 @@ export function mountOwl(canvas: HTMLCanvasElement, firstFrame?: () => void) {
 		eyes,
 		brows,
 		feet,
+		tailFan,
 		wings,
 		openBook,
 		page,
@@ -289,6 +291,10 @@ export function mountOwl(canvas: HTMLCanvasElement, firstFrame?: () => void) {
 		let travel = 0;
 		if (flying) travel = 1;
 		flight += (travel - flight) * ease;
+		// The surface occludes the tail, not the curved talons. Clear the
+		// residual flight pitch as soon as the DOM reaches the landing edge.
+		tailFan.visible = !pose.perched;
+		if (pose.perched) flight = 0;
 		let viewScale = Math.min(1.29, (width / height) * 1.48);
 		if (form === 'Mini') viewScale = 132 / height;
 		if (form === '60px') viewScale = 90 / height;
@@ -304,7 +310,14 @@ export function mountOwl(canvas: HTMLCanvasElement, firstFrame?: () => void) {
 		if (zoom > viewScale) zoom = viewScale;
 		// Viewport travel belongs to the DOM; only wing beats move the rig locally.
 		root.position.set(0, flight * 0.09 * sin(phase - 1.1), 0);
-		root.scale.setScalar(zoom * Math.sqrt(owlSize));
+		const scale = zoom * Math.sqrt(owlSize);
+		root.scale.setScalar(scale);
+		if (pose.perched) {
+			// The DOM pivot is 79% down a six-unit stage. Counter the changing
+			// wing-fit zoom so the toe pads stay on that pivot as the wings fold.
+			const toeDepth = 1.24 + 0.166;
+			root.position.y = toeDepth * scale - 6 * (0.79 - 0.5);
+		}
 		root.rotation.y = turn;
 		root.rotation.z = -0.12 * flight * sin(turn);
 		body.rotation.x = flight * 0.99;
