@@ -311,7 +311,8 @@ export function buildLaras(scene: T.Scene) {
 			normal: [0, 0, 1], width: 0.36, color: 0x704333, tipColor: 0x172638, barred: true
 		});
 	}
-	plumage(body, vanes, tail);
+	const tailFan = group(body);
+	plumage(tailFan, vanes, tail);
 	const feet: T.Group[] = [];
 	for (const s of [-1, 1]) {
 		const foot = group(body, s * 0.36, -1.24, 0.23);
@@ -955,6 +956,7 @@ export function buildLaras(scene: T.Scene) {
 		eyes,
 		brows,
 		feet,
+		tailFan,
 		wings,
 		book,
 		openBook(amount: number) {

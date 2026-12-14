@@ -6,6 +6,7 @@
 	import { localAnswers, restoreLevel, synthesize } from './capability.svelte';
 	import { contentLinks, highlightText, publicPath, scrollPage } from './page-actions';
 	import { withContext } from './context';
+	import { directAnswer } from './conversation';
 	import { evidence, type Evidence } from './evidence';
 	import { rankedSearch } from './rank';
 	import { requestReadingMode } from '$lib/reading-mode';
@@ -62,7 +63,10 @@
 			for (const link of box.querySelectorAll('.reference > a')) parts.push(link.textContent.replace('↗', ''));
 		} else if (sources?.citations.length) {
 			const passage = sources.citations.find(item => item.excerpt);
-			if (passage) parts.push(passage.title, passage.excerpt);
+			if (passage && !sources.generated) {
+				if (!answer.includes(passage.title)) parts.push(passage.title);
+				parts.push(passage.excerpt);
+			}
 		} else parts.push(...results.map(result => result.title));
 		voice.read(parts.join('. '));
 	}
@@ -118,6 +122,9 @@
 	}
 	let results = $state<Match[]>([]);
 	let sources = $state.raw<Evidence>();
+	let lastQuestion = $state('');
+	let history = $state<{ question: string; reply: string }[]>([]);
+	const conversational = $derived(semantic.enabled || localAnswers.enabled);
 	let summary = $state(false);
 	let sequence = 0;
 	const headings = sections();
@@ -290,9 +297,23 @@
 		}
 		return true;
 	}
+	async function refineAnswer(text: string, data: Evidence, request: number) {
+		try {
+			const generated = await synthesize(text, data);
+			if (!generated || request !== sequence || sources !== data) return;
+			// Don't replace a passage someone has already started using.
+			if (box.scrollTop > 0 || box.querySelector('.answer-sheet :focus') || voice.state.speaking) return;
+			sources = { ...data, message: generated, generated: true };
+			answer = generated;
+		} catch (error) {
+			console.warn('[Aksa] Keeping published excerpts', error);
+		}
+	}
+
 	async function ask(question: string) {
 		actions = false;
-		const text = withContext(question.trim(), sources);
+		const previous = sources;
+		const text = withContext(question.trim(), previous);
 		if (!text) return;
 		voice.stop();
 		const request = ++sequence;
@@ -302,6 +323,13 @@
 		themeHelp = false;
 		choices = [];
 		box.scrollTop = 0;
+		if (lastQuestion && previous && conversational) {
+			let reply = answer;
+			if (previous.citations.length > 1) reply += ' · ' + previous.citations.slice(0, 5).map(item => item.title).join(', ');
+			else if (!previous.generated && previous.citations[0]?.excerpt) reply += ' · ' + previous.citations[0].excerpt;
+			history = [...history.slice(-4), { question: lastQuestion, reply }];
+		}
+		lastQuestion = '';
 		if (action.type !== 'result') {
 			sources = undefined;
 			results = [];
@@ -319,10 +347,23 @@
 		let terms = action.query;
 		if (action.type === 'search') terms = action.query.replace(/\b(can|could|you|please|where|how|what|who|tell|siapa|are|the|is|do|i|me|about|my|your|show|posts?|articles?|find|on)\b/gi, ' ').trim();
 		if (!terms) { respond('What topic should I look for? Try “Java” or “testing”.'); return; }
+		lastQuestion = question.trim();
 		searchTerm = action.query;
 		answer = 'Looking through the site…';
 		onMood('Reading');
 		try {
+			const direct = await directAnswer(question, previous).catch(error => {
+				console.warn('[Aksa] Published details unavailable; using search', error);
+			});
+			if (request !== sequence) return;
+			if (direct) {
+				if (/^(open|buka|go to)\s/i.test(question) && direct.citations.length === 1) {
+					return navigate(direct.citations[0].href);
+				}
+				if (direct.citations.length) sources = direct;
+				respond(direct.message, direct.citations.length > 0);
+				return;
+			}
 			const hits = await rankedSearch(terms, undefined, text);
 			if (request !== sequence) return;
 			if (action.type === 'open') {
@@ -334,12 +375,10 @@
 			});
 			if (request !== sequence) return;
 			if (data && (data.citations.length || data.links.length)) {
-				if (localAnswers.enabled && !localAnswers.loading) answer = 'Writing from published sources…';
-				const generated = await synthesize(text, data);
-				if (request !== sequence) return;
 				results = hits.slice(0, 3);
-				sources = { ...data, generated: Boolean(generated) };
-				respond(generated ?? data.message);
+				sources = data;
+				respond(data.message);
+				void refineAnswer(text, data, request);
 			} else {
 				results = hits.slice(0, 3);
 				if (results.length) respond(`Here’s what I found for “${terms}”.`);
@@ -436,6 +475,18 @@
 				{@render closeButton()}
 			</div>
 		{/if}
+		{#if conversational && lastQuestion}
+			{#if history.length}
+				<details class="history">
+					<summary>Earlier in this chat ({history.length})</summary>
+					{#each history as turn}
+						<p class="question">{turn.question}</p>
+						<p>{turn.reply}</p>
+					{/each}
+				</details>
+			{/if}
+			<p class="question">{lastQuestion}</p>
+		{/if}
 		<div class="response" role="status">
 			{#if sources?.generated}<small>Local AI · Check the sources</small><br />{/if}
 			{answer}
@@ -478,6 +529,18 @@
 			{/key}
 		{:else}
 			{@render fallback()}
+		{/if}
+		{#if conversational && sources?.citations.length === 1 && (sources.citations[0].href === '/profile/' || sources.citations[0].href.startsWith('/portfolio/'))}
+			{@const subject = sources.citations[0]}
+			<div class="actions" role="group" aria-label="Follow-up questions">
+				{#if subject.href === '/profile/'}
+					<button onclick={() => ask('Show me the latest project')}>Latest project</button>
+					<button onclick={() => ask('Show me the latest posts')}>Recent posts</button>
+				{:else if subject.href.startsWith('/portfolio/')}
+					<button onclick={() => ask('Tell me more')}>Tell me more</button>
+					<button onclick={() => ask('What came before that?')}>Previous project</button>
+				{/if}
+			</div>
 		{/if}
 		{#if searchTerm}<button class="more" onclick={search}>Open site search →</button>{/if}
 		{#if summary}<LocalSummary {headings} {jump} onMood={value => {
@@ -548,6 +611,10 @@
 	.thought.reading-answer{width:430px;font-size:1rem;line-height:1.6;scroll-padding-top:60px}
 	.thought.wide{width:740px;font-size:1.125rem;padding-inline:clamp(14px,4vw,32px);height:92dvh}
 	.adjust{position:sticky;top:-10px;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--hg-rule);padding-block:6px;margin-bottom:10px}
+	.question{margin:6px 0 10px auto;width:fit-content;max-width:90%;padding:6px 12px;border-radius:14px 14px 4px 14px;background:var(--accent-subtle)}
+	.history{color:var(--text-secondary);font-size:.88em}
+	.history summary{cursor:pointer;padding-block:10px}
+	.history p{white-space:pre-line}
 	.response:not(:empty){margin:6px 0 10px}
 	.thought.reading-answer a{flex-wrap:wrap;column-gap:8px}
 	@media(max-height:420px){.adjust{position:static}}

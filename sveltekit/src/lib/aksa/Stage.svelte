@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { mountOwl, Pose } from './rig';
-	let { mood, form, angle, still, lift, heading, engaged, ready, reveal, setReady }: Pose & {
+	let { mood, form, angle, still, lift, heading, engaged, perched, ready, reveal, setReady }: Pose & {
 		ready: boolean; reveal: boolean; setReady: (value: boolean) => void;
 	} = $props();
 	let canvas: HTMLCanvasElement;
@@ -32,7 +32,7 @@
 			rig?.destroy();
 		};
 	});
-	$effect(() => { rig?.update({ mood, form, angle, still, lift, heading, engaged }); });
+	$effect(() => { rig?.update({ mood, form, angle, still, lift, heading, engaged, perched }); });
 </script>
 <div class="stage" class:wide={!!lift} class:ready class:morph={reveal}>
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>
