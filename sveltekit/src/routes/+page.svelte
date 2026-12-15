@@ -126,6 +126,17 @@
 	const contentSections = $derived(enabledSections.filter(section => section.id !== 'primary-sitelinks'));
 	const useLegacyLayout = $derived(enabledSections.length === 0);
 
+	// Small wayfinding marks; custom destinations use the same compass.
+	const directoryGlyphs: Record<string, string> = {
+		profile: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+		blog: 'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',
+		portfolio: 'M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M10 12v3h4v-3',
+		documentation: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14',
+		about: 'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm0-6v-5m0-3h.01',
+		contact: 'M3 5h18v14H3z M3 6l9 7 9-7'
+	};
+	const directoryCompass = 'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm4-14-2 6-6 2 2-6 6-2Z';
+
 	// Legacy layout derived values
 	const postThumbSizes  = '(max-width: 480px) 100px, (max-width: 640px) 120px, 180px';
 
@@ -442,10 +453,25 @@
 	{/each}
 
 	{#if directory?.items?.length}
-		<nav class="site-index" aria-label={directory.title ?? 'Site directory'}>
-			<ul class="site-index-list">
+		<nav class="site-index" aria-labelledby="site-index-title">
+			<div class="site-index-heading">
+				<h2 id="site-index-title">{directory.title ?? 'Explore'}</h2>
+				<span class="site-index-swipe">Swipe to explore <span aria-hidden="true">→</span></span>
+			</div>
+			<ul class="site-index-list" role="list">
 				{#each directory.items as item}
-					<li><a href={item.href ?? '/'}>{item.label ?? item.title}</a></li>
+					{@const key = item.href?.split('/')[1] ?? ''}
+					<li>
+						<a href={item.href ?? '/'} class="site-index-card">
+							<span class="site-index-mark" aria-hidden="true">
+								<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+									<path d={Object.hasOwn(directoryGlyphs, key) ? directoryGlyphs[key] : directoryCompass} />
+								</svg>
+							</span>
+							<span class="site-index-label">{item.label ?? item.title}</span>
+							<span class="site-index-arrow" aria-hidden="true">→</span>
+						</a>
+					</li>
 				{/each}
 			</ul>
 		</nav>
@@ -548,11 +574,111 @@
 
 
 <style>
-	.site-index { display:flex; flex-wrap:wrap; justify-content:center; gap:0 20px; padding:20px 0; border-top:1px solid var(--border-color); }
-	.site-index-list { display:contents; list-style:none; margin:0; padding:0; }
-	.site-index-list li { display:contents; }
-	.site-index a { display:inline-flex; align-items:center; min-height:44px; color:var(--text-secondary); text-decoration:underline; text-underline-offset:4px; }
-	.site-index a:hover { color:var(--text-primary); }
+	.site-index {
+		container-type: inline-size;
+		min-inline-size: 0;
+		margin-block-start: clamp(1rem, 4vw, 2.5rem);
+		padding-block-start: 1rem;
+		border-block-start: 1px solid var(--hg-rule, var(--border-color));
+	}
+	.site-index-heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.25rem 1rem;
+		margin-block-end: 0.75rem;
+	}
+	.site-index-heading h2 {
+		margin: 0;
+		color: var(--text-primary);
+		font: 600 clamp(1.55rem, 3vw, 2.2rem)/1.1 var(--hg-display, Georgia, serif);
+	}
+	.site-index-swipe {
+		color: var(--text-secondary);
+		font-size: 0.75rem;
+	}
+	.site-index-list {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: min(76%, 14rem);
+		gap: 0.7rem;
+		margin: 0;
+		padding: 0.25rem 0.25rem 0.6rem;
+		list-style: none;
+		overflow-x: auto;
+		scroll-snap-type: inline proximity;
+		scroll-padding-inline: 0.25rem;
+		scrollbar-width: thin;
+	}
+	.site-index-list li { display: flex; min-width: 0; scroll-snap-align: start; }
+	.site-index-card {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 0.65rem;
+		align-items: center;
+		inline-size: 100%;
+		min-block-size: 4.6rem;
+		padding: 0.75rem;
+		border: 1px solid var(--hg-rule, var(--border-color));
+		border-radius: 1.5rem 0.55rem;
+		background: var(--hg-sheen, none), var(--raksara-glass-strong, var(--bg-card));
+		box-shadow: var(--hg-rim, none);
+		color: var(--text-primary);
+		text-decoration: none;
+		transition: border-color 180ms var(--hg-ease, ease);
+	}
+	.site-index-list li:nth-child(even) .site-index-card { border-radius: 0.55rem 1.5rem; }
+	.site-index-card::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 0 auto;
+		inline-size: min(50%, 7rem);
+		z-index: -1;
+		background: radial-gradient(ellipse at right bottom, var(--hg-brass, var(--accent)), transparent 76%);
+		mask: var(--hg-kawung, none) right bottom / 34px repeat;
+		opacity: 0.26;
+		pointer-events: none;
+	}
+	.site-index-mark {
+		display: grid;
+		place-items: center;
+		inline-size: 2rem;
+		block-size: 2rem;
+		border: 1px solid var(--hg-rule, var(--border-color));
+		border-radius: 50%;
+		background: var(--hg-tint, transparent);
+		color: var(--hg-accent-text, var(--text-primary));
+	}
+	.site-index-label {
+		font-weight: 650;
+		font-size: 0.875rem;
+		line-height: 1.3;
+		overflow-wrap: anywhere;
+	}
+	.site-index-arrow { color: var(--hg-accent-text, var(--text-primary)); }
+	.site-index-card:hover, .site-index-card:focus-visible {
+		border-color: var(--hg-accent-text, var(--text-primary));
+	}
+	.site-index-card:focus-visible {
+		outline: 2px solid var(--text-primary);
+		outline-offset: -4px;
+	}
+	@container (min-width: 36rem) {
+		.site-index-list {
+			grid-auto-flow: row;
+			grid-auto-columns: auto;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			overflow-x: visible;
+		}
+		.site-index-swipe { display: none; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.site-index-card { transition: none; }
+	}
 	.home-links-list { list-style:none; margin:0; padding:0; }
 	.home-links-list li { display:flex; }
 	.home-links-list .home-link-item { width:100%; }
