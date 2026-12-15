@@ -327,6 +327,48 @@
 			margin-left: auto;
 		}
 	}
+	/* Keep post navigation reachable when the sticky reading bar contracts.
+	   The shared breadcrumb renders nav.path, not the old .post-breadcrumbs. */
+	:global(html.is-reading #app) .post-article.reading-mode .article-top-bar {
+		flex-flow: row wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px 8px;
+		padding-inline: 6px;
+	}
+	:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path) {
+		width: fit-content;
+		max-width: 100%;
+		flex: 0 1 auto;
+		gap: 4px;
+	}
+	:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path .parents a) {
+		padding-inline: 12px;
+		border: 1px solid var(--hg-line);
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--hg-surface) 92%, transparent);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / .08);
+		font-weight: 600;
+	}
+	:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path .parents a:hover) {
+		border-color: var(--hg-accent-text);
+		background: color-mix(in oklab, var(--accent) 12%, var(--hg-surface));
+	}
+	:global(#app) .post-article.reading-mode .article-actions {
+		--reader-control-fill: color-mix(in oklab, var(--hg-surface) 97%, transparent);
+	}
+	:global(#app) .post-article.reading-mode .article-actions .reading-mode-btn.active {
+		background: var(--hg-glass-fill), var(--reader-control-fill);
+	}
+	:global(#app) .post-article.reading-mode .article-actions .reading-mode-btn.active:hover {
+		background: var(--hg-glass-fill-hover), var(--reader-control-fill);
+	}
+	:global(#app) .post-article.reading-mode .article-actions :global(.share-btn) {
+		background: var(--reader-control-fill);
+	}
+	:global(#app) .post-article.reading-mode .article-actions :global(.share-btn:hover) {
+		background: color-mix(in oklab, var(--accent) 12%, var(--hg-surface));
+	}
 	/* BL-010: comic layout */
 	.comic-layout :global(.article-body img) {
 		display: block;
