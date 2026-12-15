@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -24,6 +25,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       USE_INSTABOX: ${{ vars.RAKSARA_SITE_BACKEND == 'instabox' && github.ref == 'refs/heads/main' }}
       SITE_URL: ${{ vars.SITE_URL }}
       PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
@@ -62,13 +64,45 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: ./sveltekit/build
+
+      # A rerun retains earlier artifacts; a unique name isolates this attempt.
+      # The upload acknowledgement can precede visibility in the artifact API.
+      - name: Wait for Pages artifact metadata
+        timeout-minutes: 2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        run: |
+          if [[ ! "$PAGES_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::The Pages upload did not return an artifact ID."
+            exit 1
+          fi
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"
+          for attempt in {1..12}; do
+            if response=$(gh api --method GET "$endpoint" -f name="$PAGES_ARTIFACT" -f per_page=2) &&
+              jq -e --arg id "$PAGES_ARTIFACT_ID" --arg name "$PAGES_ARTIFACT" '
+                .total_count == 1 and
+                (.artifacts[0] | (.id | tostring) == $id and .name == $name and .expired == false)
+              ' <<<"$response" >/dev/null; then
+              echo "Pages artifact $PAGES_ARTIFACT is visible (ID: $PAGES_ARTIFACT_ID)."
+              exit 0
+            fi
+            if (( attempt < 12 )); then sleep 3; fi
+          done
+          echo "::error::The uploaded Pages artifact did not become visible."
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
 
       - name: Purge Cloudflare cache
         if: vars.CF_ZONE_ID != ''
