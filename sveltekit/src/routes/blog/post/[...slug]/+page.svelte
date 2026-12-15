@@ -327,20 +327,43 @@
 			margin-left: auto;
 		}
 	}
-	/* Keep post navigation reachable when the sticky reading bar contracts.
-	   The shared breadcrumb renders nav.path, not the old .post-breadcrumbs. */
-	:global(html.is-reading #app) .post-article.reading-mode .article-top-bar {
-		flex-flow: row wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 6px 8px;
-		padding-inline: 6px;
-	}
+	/* The shared breadcrumb renders nav.path; the compact reading bar uses
+	   the same motion tokens as the existing toolbar, scoped to this post. */
 	:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path) {
 		width: fit-content;
 		max-width: 100%;
 		flex: 0 1 auto;
 		gap: 4px;
+		transition: opacity var(--duration-quick) var(--rk-ease-out),
+			max-width var(--duration-fast) var(--rk-ease-out),
+			translate var(--duration-fast) var(--rk-ease-out),
+			visibility 0s;
+	}
+	:global(html.is-reading #app) .post-article.reading-mode .article-top-bar {
+		flex-flow: row nowrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0;
+		padding-inline: 6px;
+	}
+	:global(html.is-reading #app) .post-article.reading-mode .article-top-bar :global(nav.path) {
+		max-width: 0;
+		/* Expanded ancestors can otherwise wrap into a tall invisible column. */
+		max-height: 44px;
+		opacity: 0;
+		visibility: hidden;
+		overflow: hidden;
+		pointer-events: none;
+		translate: 0 calc(var(--distance-small) * -1);
+		transition-delay: 0s, 0s, 0s, var(--duration-fast);
+	}
+	:global(html.is-reading #app) .post-article.reading-mode .article-top-bar .article-actions {
+		flex-shrink: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path) {
+			transition: none;
+		}
 	}
 	:global(#app) .post-article.reading-mode .article-top-bar :global(nav.path .parents a) {
 		padding-inline: 12px;
