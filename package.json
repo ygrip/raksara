@@ -33,7 +33,7 @@
     "markdown"
   ],
   "author": "Yunaz Ramadhan",
-  "license": "MIT",
+  "license": "MPL-2.0",
   "dependencies": {
     "@rollup/plugin-commonjs": "^28.0.8",
     "@rollup/plugin-node-resolve": "^16.0.3",

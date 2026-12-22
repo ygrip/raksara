@@ -222,6 +222,6 @@ Do not commit actual secrets, tokens, private content, or generated build output
 
 ## License
 
-Engine source code: MIT.
+Engine source code: [Mozilla Public License 2.0](LICENSE). See [licensing scope and prior notices](LICENSING.md) and [branding](TRADEMARKS.md).
 
 Content is owned by the respective content repository author. The default content template suggests CC BY-NC-ND 4.0; adjust that in your content repo as needed.
