@@ -32,9 +32,43 @@
 	onMount(() => {
 		let disposed = false;
 		let cancelIdle = () => {};
+		let cancelFireflies = () => {};
 		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
 		const ambient = !connection?.saveData
 			&& !matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches;
+
+		const loadFireflies = () => {
+			if (disposed || !ambient || Fireflies) return;
+			cancelFireflies();
+			import('$lib/components/Fireflies.svelte')
+				.then((module) => { if (!disposed) Fireflies = module.default; })
+				.catch((error) => console.warn('[fireflies] Enhancement unavailable; keeping the static background.', error));
+		};
+
+		const scheduleFireflies = () => {
+			if (!ambient) return;
+			let idleId: number | null = null;
+			const onInteract = () => loadFireflies();
+			const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+			for (const event of events) {
+				window.addEventListener(event, onInteract, { once: true, passive: true });
+			}
+			const fallbackTimer = window.setTimeout(() => {
+				if (disposed) return;
+				if ('requestIdleCallback' in window) {
+					idleId = window.requestIdleCallback(() => loadFireflies(), { timeout: 2000 });
+				} else {
+					loadFireflies();
+				}
+			}, 3500);
+			cancelFireflies = () => {
+				window.clearTimeout(fallbackTimer);
+				if (idleId !== null && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+				for (const event of events) window.removeEventListener(event, onInteract);
+				cancelFireflies = () => {};
+			};
+		};
+
 		const load = async () => {
 			// Carved ukiran dividers swap in for the 1px fallback line only once the
 			// (compressed) mask is decoded, so it never competes with first paint.
@@ -50,11 +84,6 @@
 					.then((module) => { if (!disposed) Aksa = module.default; })
 					.catch((error) => console.warn('[Aksa] Guide unavailable.', error));
 			}
-			if (ambient) {
-				import('$lib/components/Fireflies.svelte')
-					.then((module) => { if (!disposed) Fireflies = module.default; })
-					.catch((error) => console.warn('[fireflies] Enhancement unavailable; keeping the static background.', error));
-			}
 			try {
 				const module = await import('$lib/components/AgenticTools.svelte');
 				if (!disposed) AgenticTools = module.default;
@@ -63,6 +92,7 @@
 			}
 		};
 		const defer = () => {
+			scheduleFireflies();
 			if ('requestIdleCallback' in window) {
 				const id = window.requestIdleCallback(() => void load(), { timeout: 2500 });
 				cancelIdle = () => window.cancelIdleCallback(id);
@@ -77,6 +107,7 @@
 			disposed = true;
 			window.removeEventListener('load', defer);
 			cancelIdle();
+			cancelFireflies();
 		};
 	});
 
@@ -570,10 +601,6 @@
 		<meta property="og:image" content={defaultOgImage} />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-	{/if}
-{#if routeUsesLocalFooter}
-		<link id="hljs-dark" rel="stylesheet" href="/vendor/hljs/styles/github-dark.min.css" media={currentTheme === 'light' ? 'not all' : 'all'} />
-		<link id="hljs-light" rel="stylesheet" href="/vendor/hljs/styles/github.min.css" media={currentTheme === 'light' ? 'all' : 'not all'} />
 	{/if}
 </svelte:head>
 

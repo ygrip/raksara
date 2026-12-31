@@ -137,5 +137,8 @@ assert.match(metadataBuilder, /isConfiguredNoindexPath\(`\/blog\/post\/\$\{post\
 
 const markdownRenderer = readFileSync(new URL('../sveltekit/src/lib/markdown.ts', import.meta.url), 'utf8');
 assert.doesNotMatch(markdownRenderer, /url\.origin\}\/favicon\.ico/, 'External links must not hotlink cross-origin /favicon.ico images');
+assert.match(markdownRenderer, /function ensureHighlightStyles\(/, 'Highlight.js theme CSS loads conditionally inside initHighlight');
+assert.doesNotMatch(shell, /<link\s+id="hljs-dark"/, 'Layout head must not emit render-blocking highlight.js stylesheets');
+assert.match(shell, /scheduleFireflies\(\)/, 'Fireflies ambient layer is lazy-loaded on interaction or post-load idle');
 
 console.log('Optional AdSense configuration, legacy compatibility, SEO hygiene and per-site paths verified.');

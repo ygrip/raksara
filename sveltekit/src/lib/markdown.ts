@@ -910,10 +910,35 @@ export async function renderMarkdown(md: string, opts: RenderOptions = {}): Prom
 // ── Post-render DOM init functions ────────────────────
 // Call these in onMount after setting innerHTML.
 
-/** Highlight all <code> blocks with hljs (lazy-loads from CDN). */
+function ensureHighlightStyles(): void {
+  if (typeof document === 'undefined') return;
+  const isLight = document.documentElement.dataset.theme === 'light';
+  const themes: Array<{ id: string; href: string; active: boolean }> = [
+    { id: 'hljs-dark', href: '/vendor/hljs/styles/github-dark.min.css', active: !isLight },
+    { id: 'hljs-light', href: '/vendor/hljs/styles/github.min.css', active: isLight },
+  ];
+  for (const { id, href, active } of themes) {
+    let link = document.getElementById(id) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.media = active ? 'all' : 'not all';
+      link.disabled = !active;
+      document.head.appendChild(link);
+    } else {
+      link.disabled = !active;
+      link.media = active ? 'all' : 'not all';
+    }
+  }
+}
+
+/** Highlight all <code> blocks with hljs (lazy-loads styles and script only when needed). */
 export async function initHighlight(container: HTMLElement): Promise<void> {
   const blocks = container.querySelectorAll<HTMLElement>('pre code[class*="language-"]');
   if (!blocks.length) return;
+  ensureHighlightStyles();
   try {
     let hljs = (window as unknown as Record<string, unknown>)['hljs'] as { highlightElement: (el: Element) => void; getLanguage?: (lang: string) => unknown; registerLanguage?: (lang: string, def: unknown) => void } | undefined;
     if (!hljs) {
