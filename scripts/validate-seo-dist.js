@@ -58,13 +58,13 @@ function buildDestinationCandidates(pathname) {
   ];
 }
 
-function extractInternalHomepageLinks(html, siteOrigin) {
+function extractInternalLinks(html, pageUrl, siteOrigin = new URL(pageUrl).origin) {
   const links = new Set();
   for (const match of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>/gi)) {
     const href = match[1].trim();
     if (!href || /^(mailto:|tel:|javascript:)/i.test(href)) continue;
     try {
-      const parsed = new URL(href, siteOrigin);
+      const parsed = new URL(href, pageUrl);
       if (parsed.origin !== siteOrigin) continue;
       links.add(parsed.pathname);
     } catch {
@@ -471,7 +471,8 @@ const homepagePath = path.join(BUILD_DIR, 'index.html');
 let brokenHomepageLinks = 0;
 if (fs.existsSync(homepagePath)) {
   const siteOrigin = new URL(sitemapUrls[0]).origin;
-  const homepageLinks = extractInternalHomepageLinks(readFile(homepagePath), siteOrigin);
+  const homepageUrl = `${siteOrigin}/`;
+  const homepageLinks = extractInternalLinks(readFile(homepagePath), homepageUrl, siteOrigin);
   for (const pathname of homepageLinks) {
     const candidates = buildDestinationCandidates(pathname);
     if (!candidates.some((candidate) => fs.existsSync(candidate))) {
@@ -492,7 +493,7 @@ if (fs.existsSync(homepagePath)) {
     if (!fs.existsSync(filePath)) continue;
     const pagePathname = new URL(url).pathname;
     if (pagePathname === '/') continue;
-    const links = extractInternalHomepageLinks(readFile(filePath), siteOrigin);
+    const links = extractInternalLinks(readFile(filePath), url, siteOrigin);
     for (const target of links) {
       if (target.startsWith('/cdn-cgi/')) continue;
       const candidates = buildDestinationCandidates(target);
