@@ -454,6 +454,19 @@ if (!fs.existsSync(configPath)) {
   }
 }
 
+const galleryIndexPath = path.join(BUILD_DIR, 'gallery', 'index.html');
+if (fs.existsSync(galleryIndexPath)) {
+  const galleryHtml = readFile(galleryIndexPath);
+  if (!hasNoindex(galleryHtml)) {
+    error('/gallery/: expected noindex robots meta tag');
+  }
+  if (isBlockedByRobots('/gallery/', disallows)) {
+    error('/gallery/: robots.txt prevents discovery of noindex');
+  } else {
+    ok('/gallery/ is crawlable so search engines can observe noindex');
+  }
+}
+
 const homepagePath = path.join(BUILD_DIR, 'index.html');
 let brokenHomepageLinks = 0;
 if (fs.existsSync(homepagePath)) {
@@ -468,6 +481,29 @@ if (fs.existsSync(homepagePath)) {
   }
   if (brokenHomepageLinks === 0) {
     ok(`Homepage internal links resolve to generated destinations (${homepageLinks.length} checked)`);
+  }
+
+  // Warn on broken internal page links across all sitemap HTML files so content
+  // typos (e.g. stale post slugs) are surfaced during builds without blocking
+  // engine PRs against older content checkouts.
+  let brokenSitemapLinks = 0;
+  for (const url of sitemapUrls) {
+    const filePath = htmlPathForUrl(url);
+    if (!fs.existsSync(filePath)) continue;
+    const pagePathname = new URL(url).pathname;
+    if (pagePathname === '/') continue;
+    const links = extractInternalHomepageLinks(readFile(filePath), siteOrigin);
+    for (const target of links) {
+      if (target.startsWith('/cdn-cgi/')) continue;
+      const candidates = buildDestinationCandidates(target);
+      if (!candidates.some((candidate) => fs.existsSync(candidate))) {
+        warn(`${pagePathname}: internal link ${target} has no generated destination`);
+        brokenSitemapLinks++;
+      }
+    }
+  }
+  if (brokenSitemapLinks === 0) {
+    ok('All internal links on sitemap pages resolve to generated destinations');
   }
 } else {
   error('Homepage build output is missing; cannot validate internal links');

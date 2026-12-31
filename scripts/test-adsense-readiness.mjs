@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import {
   resolveAdsenseConfig, toAdsenseClientId, matchesAdPath, isAdsensePathEligible,
 } from '../sveltekit/src/lib/advertising.js';
+import { isConfiguredNoindexPath } from '../sveltekit/src/lib/indexing.js';
 
 const publisher = 'pub-1234567890123456';
 const client = `ca-${publisher}`;
@@ -114,4 +115,27 @@ scriptPresent = false;
 assert.deepEqual(navigate('popstate', '/blog/'), []);
 assert.deepEqual(navigate('link', '/blog/'), []);
 
-console.log('Optional AdSense configuration, legacy compatibility and per-site paths verified.');
+const noindexConfig = {
+  seo: {
+    noindex_paths: [
+      '/thoughts',
+      '/blog/post/poem/**',
+      '/blog/post/reviving-ideas-with-cursor',
+    ],
+  },
+};
+for (const path of ['/thoughts', '/thoughts/', '/blog/post/poem/pandai-kata/', '/blog/post/reviving-ideas-with-cursor/']) {
+  assert.equal(isConfiguredNoindexPath(path, noindexConfig), true, `Expected noindex match for ${path}`);
+}
+for (const path of ['/', '/blog/', '/blog/post/java-ui-test-automation-guide/']) {
+  assert.equal(isConfiguredNoindexPath(path, noindexConfig), false, `Expected indexable path ${path}`);
+}
+
+const metadataBuilder = readFileSync(new URL('./build-metadata.js', import.meta.url), 'utf8');
+assert.doesNotMatch(metadataBuilder, /"Disallow:\s*\/gallery"/, 'robots.txt must not block /gallery from noindex discovery');
+assert.match(metadataBuilder, /isConfiguredNoindexPath\(`\/blog\/post\/\$\{post\.slug\}\/`/, 'RSS/Atom feeds filter seo.noindex_paths posts');
+
+const markdownRenderer = readFileSync(new URL('../sveltekit/src/lib/markdown.ts', import.meta.url), 'utf8');
+assert.doesNotMatch(markdownRenderer, /url\.origin\}\/favicon\.ico/, 'External links must not hotlink cross-origin /favicon.ico images');
+
+console.log('Optional AdSense configuration, legacy compatibility, SEO hygiene and per-site paths verified.');

@@ -94,14 +94,9 @@ export function readableLinkLabel(href: string, text: string, context?: RenderOp
 }
 
 function linkSiteIcon(href: string): string {
-  let favicon = '';
-  if (href.startsWith('/') && !href.startsWith('//')) favicon = '/favicon.ico';
-  else {
-    try {
-      const url = new URL(href);
-      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) favicon = `${url.origin}/favicon.ico`;
-    } catch { /* Relative or non-web destinations use the globe. */ }
-  }
+  // Keep external links on the built-in globe icon to avoid cross-origin
+  // /favicon.ico 404s and Cross-Origin-Resource-Policy console errors.
+  const favicon = href.startsWith('/') && !href.startsWith('//') ? '/favicon.ico' : '';
   return `<span class="link-site-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>${favicon ? `<img src="${escapeHtml(favicon)}" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
 }
 
