@@ -90,7 +90,7 @@ function getGoogleVerificationTokens(config) {
   return Array.from(new Set(values.map((value) => String(value).trim()).filter(Boolean)));
 }
 
-function validateFeedFile({ filePath, label, rootPattern, entryPattern, posts }) {
+function validateFeedFile({ filePath, label, rootPattern, entryPattern, posts, config }) {
   if (!fs.existsSync(filePath)) {
     error(`${label} not found in sveltekit/static/`);
     return;
@@ -102,23 +102,42 @@ function validateFeedFile({ filePath, label, rootPattern, entryPattern, posts })
     return;
   }
 
+  const indexablePosts = posts
+    ? posts.filter((post) => !isConfiguredNoindexPath(`/blog/post/${post.slug}/`, config))
+    : null;
+  const noindexPosts = posts
+    ? posts.filter((post) => isConfiguredNoindexPath(`/blog/post/${post.slug}/`, config))
+    : [];
+
   const entryCount = (xml.match(entryPattern) || []).length;
-  if (posts && entryCount !== posts.length) {
-    error(`${label} has ${entryCount} entries, expected ${posts.length}`);
+  if (indexablePosts && entryCount !== indexablePosts.length) {
+    error(`${label} has ${entryCount} entries, expected ${indexablePosts.length} indexable post(s)`);
   } else {
-    ok(`${label} contains ${entryCount} post entr${entryCount === 1 ? 'y' : 'ies'}`);
+    ok(`${label} contains ${entryCount} indexable post entr${entryCount === 1 ? 'y' : 'ies'}`);
   }
 
-  if (posts) {
+  if (indexablePosts) {
     let missing = 0;
-    for (const post of posts) {
+    for (const post of indexablePosts) {
       const expectedUrl = `/blog/post/${post.slug}/`;
       if (!xml.includes(expectedUrl)) {
-        error(`${label} missing post "${post.title}" (${expectedUrl})`);
+        error(`${label} missing indexable post "${post.title}" (${expectedUrl})`);
         missing++;
       }
     }
-    if (missing === 0) ok(`All ${posts.length} posts present in ${label}`);
+    if (missing === 0) ok(`All ${indexablePosts.length} indexable posts present in ${label}`);
+  }
+
+  let leaked = 0;
+  for (const post of noindexPosts) {
+    const excludedUrl = `/blog/post/${post.slug}/`;
+    if (xml.includes(excludedUrl)) {
+      error(`${label} leaks seo.noindex_paths post "${post.title}" (${excludedUrl})`);
+      leaked++;
+    }
+  }
+  if (leaked === 0 && noindexPosts.length > 0) {
+    ok(`${noindexPosts.length} seo.noindex_paths posts excluded from ${label}`);
   }
 }
 
@@ -292,6 +311,7 @@ validateFeedFile({
   rootPattern: /<rss\b/i,
   entryPattern: /<item>/gi,
   posts,
+  config,
 });
 validateFeedFile({
   filePath: path.join(STATIC_DIR, 'atom.xml'),
@@ -299,6 +319,7 @@ validateFeedFile({
   rootPattern: /<feed\b/i,
   entryPattern: /<entry>/gi,
   posts,
+  config,
 });
 
 // ── 5b. Google Search Console verification ───────────

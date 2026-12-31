@@ -808,10 +808,13 @@ async function generateSeoArtifacts({
   });
   const indexableRoutes = routes.filter((route) => isIndexableRoute(route, siteConfig));
 
+  const feedPosts = posts.filter(
+    (post) => !indexingPolicy.isConfiguredNoindexPath(`/blog/post/${post.slug}/`, siteConfig)
+  );
   writeWebFile("metadata/prerender-routes.json", `${JSON.stringify(routes.map(toPrerenderRoute), null, 2)}\n`);
   writeWebFile("sitemap.xml", buildSitemapXml(siteUrl, indexableRoutes, { posts, portfolioItems, pages }));
-  writeWebFile("feed.xml", buildRssFeed(siteUrl, posts, siteConfig));
-  writeWebFile("atom.xml", buildAtomFeed(siteUrl, posts, siteConfig));
+  writeWebFile("feed.xml", buildRssFeed(siteUrl, feedPosts, siteConfig));
+  writeWebFile("atom.xml", buildAtomFeed(siteUrl, feedPosts, siteConfig));
   writeWebFile("robots.txt", buildRobotsTxt(siteUrl, siteConfig));
   if (adsenseConfig && adsenseConfig.adsTxtLine) {
     writeWebFile("ads.txt", `${adsenseConfig.adsTxtLine}\n`);
@@ -1218,7 +1221,6 @@ function buildRobotsTxt(siteUrl, siteConfig) {
     "# --- Block low-value / internal pages ---",
     "Disallow: /content/",
     "Disallow: /vendor/",
-    "Disallow: /gallery",
     "Disallow: /404.html",
     "Disallow: /admin",
     "Disallow: /admin/",

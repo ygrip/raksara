@@ -94,14 +94,9 @@ export function readableLinkLabel(href: string, text: string, context?: RenderOp
 }
 
 function linkSiteIcon(href: string): string {
-  let favicon = '';
-  if (href.startsWith('/') && !href.startsWith('//')) favicon = '/favicon.ico';
-  else {
-    try {
-      const url = new URL(href);
-      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) favicon = `${url.origin}/favicon.ico`;
-    } catch { /* Relative or non-web destinations use the globe. */ }
-  }
+  // Keep external links on the built-in globe icon to avoid cross-origin
+  // /favicon.ico 404s and Cross-Origin-Resource-Policy console errors.
+  const favicon = href.startsWith('/') && !href.startsWith('//') ? '/favicon.ico' : '';
   return `<span class="link-site-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>${favicon ? `<img src="${escapeHtml(favicon)}" alt="" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
 }
 
@@ -915,10 +910,35 @@ export async function renderMarkdown(md: string, opts: RenderOptions = {}): Prom
 // ── Post-render DOM init functions ────────────────────
 // Call these in onMount after setting innerHTML.
 
-/** Highlight all <code> blocks with hljs (lazy-loads from CDN). */
+function ensureHighlightStyles(): void {
+  if (typeof document === 'undefined') return;
+  const isLight = document.documentElement.dataset.theme === 'light';
+  const themes: Array<{ id: string; href: string; active: boolean }> = [
+    { id: 'hljs-dark', href: '/vendor/hljs/styles/github-dark.min.css', active: !isLight },
+    { id: 'hljs-light', href: '/vendor/hljs/styles/github.min.css', active: isLight },
+  ];
+  for (const { id, href, active } of themes) {
+    let link = document.getElementById(id) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.media = active ? 'all' : 'not all';
+      link.disabled = !active;
+      document.head.appendChild(link);
+    } else {
+      link.disabled = !active;
+      link.media = active ? 'all' : 'not all';
+    }
+  }
+}
+
+/** Highlight all <code> blocks with hljs (lazy-loads styles and script only when needed). */
 export async function initHighlight(container: HTMLElement): Promise<void> {
   const blocks = container.querySelectorAll<HTMLElement>('pre code[class*="language-"]');
   if (!blocks.length) return;
+  ensureHighlightStyles();
   try {
     let hljs = (window as unknown as Record<string, unknown>)['hljs'] as { highlightElement: (el: Element) => void; getLanguage?: (lang: string) => unknown; registerLanguage?: (lang: string, def: unknown) => void } | undefined;
     if (!hljs) {
